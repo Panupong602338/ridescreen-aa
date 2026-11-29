@@ -62,4 +62,19 @@
     <string name="thprice_unavailable">Today\'s Thai fuel price is unavailable</string>
     <string name="thprice_kind">⛽ Fuel type</string>
     <string name="thprice_autofill">Fill in litres or baht: the other is worked out.</string>
+    <string name="thtab_overview">Overview</string>
+    <string name="thtab_tasks">Service</string>
+    <string name="thtab_fuel">Fuel</string>
+    <string name="thtank_title">Fuel in the tank</string>
+    <string name="thtank_tap_setup">Tap to set up the tank</string>
+    <string name="thnext_service">Next service</string>
+    <string name="thall_ok_short">All up to date</string>
+    <string name="thplan_manage">Manage plan</string>
+    <string name="thprice_title">Today\'s fuel price</string>
+    <string name="thcons_title">Real consumption</string>
+    <string name="thlevel_due">Due</string>
+    <string name="thlevel_soon">Soon</string>
+    <string name="thlevel_ok">OK</string>
+    <string name="thlevel_unknown">Not set</string>
+    <string name="thtl_how">How it works: this screen does not show live traffic lights. It reads the trips the app saved and the traffic lights mapped on OpenStreetMap, then shows where you usually stop at a red light and how long you wait. Ride a few times with trip logging on, then open it again.</string>
 </resources>

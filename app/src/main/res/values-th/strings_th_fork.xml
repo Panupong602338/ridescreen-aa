@@ -61,4 +61,19 @@
     <string name="thprice_unavailable">โหลดราคาน้ำมันวันนี้ไม่ได้</string>
     <string name="thprice_kind">⛽ ชนิดน้ำมัน</string>
     <string name="thprice_autofill">ใส่ลิตรหรือบาทอย่างใดอย่างหนึ่ง แอพคำนวณอีกช่องให้</string>
+    <string name="thtab_overview">ภาพรวม</string>
+    <string name="thtab_tasks">งานซ่อม</string>
+    <string name="thtab_fuel">น้ำมัน</string>
+    <string name="thtank_title">น้ำมันในถัง</string>
+    <string name="thtank_tap_setup">แตะเพื่อตั้งค่าถัง</string>
+    <string name="thnext_service">งานถัดไป</string>
+    <string name="thall_ok_short">ยังไม่มีงานถึงกำหนด</string>
+    <string name="thplan_manage">จัดการแผน</string>
+    <string name="thprice_title">ราคาน้ำมันวันนี้</string>
+    <string name="thcons_title">อัตราสิ้นเปลืองจริง</string>
+    <string name="thlevel_due">ถึงกำหนด</string>
+    <string name="thlevel_soon">ใกล้ถึง</string>
+    <string name="thlevel_ok">ปกติ</string>
+    <string name="thlevel_unknown">ยังไม่ตั้ง</string>
+    <string name="thtl_how">วิธีทำงาน: หน้านี้ไม่ได้ดูสถานะไฟจราจรสด แอพจะอ่านทริปที่บันทึกไว้ เทียบกับตำแหน่งไฟจราจรใน OpenStreetMap แล้วบอกว่าคุณมักติดไฟแดงตรงไหน รอนานเท่าไร และเส้นทางไหนเร็วกว่า ขี่โดยเปิดบันทึกทริปไว้สักหลายครั้ง แล้วกลับมาเปิดหน้านี้อีกครั้ง</string>
 </resources>

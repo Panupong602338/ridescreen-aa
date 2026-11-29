@@ -31,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.tabs.TabLayout
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -40,6 +41,9 @@ import java.util.Locale
 class MaintenanceActivity : AppCompatActivity() {
 
     private lateinit var body: LinearLayout
+    private lateinit var header: LinearLayout
+    private lateinit var tabs: TabLayout
+    private var tab = TAB_OVERVIEW
 
     // ---- Dash photo reader (RideScreen AA TH): camera or gallery → Claude reads the TFT.
     private var pendingPhoto: Uri? = null
@@ -79,14 +83,42 @@ class MaintenanceActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val scroll = ScrollView(this).apply { setBackgroundColor(color(R.color.bg)) }
+        // Header (title + bike), tabs, then the scrolling tab content.
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(color(R.color.bg)) }
+        header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        root.addView(header)
+        tab = savedInstanceState?.getInt("th_tab", TAB_OVERVIEW) ?: TAB_OVERVIEW
+        tabs = TabLayout(this).apply {
+            setBackgroundColor(color(R.color.bg))
+            setTabTextColors(color(R.color.text_secondary), color(R.color.brand_gold))
+            setSelectedTabIndicatorColor(color(R.color.brand_gold))
+            tabMode = TabLayout.MODE_FIXED
+            tabGravity = TabLayout.GRAVITY_FILL
+            for (res in intArrayOf(R.string.thtab_overview, R.string.thtab_tasks, R.string.thtab_fuel)) addTab(newTab().setText(res))
+        }
+        root.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val scroll = ScrollView(this)
         body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(28))
+            setPadding(dp(20), dp(4), dp(20), dp(28))
         }
         scroll.addView(body)
-        setContentView(scroll)
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+        tabs.getTabAt(tab)?.select()
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(t: TabLayout.Tab) {
+                tab = t.position
+                render()
+                scroll.scrollTo(0, 0)
+            }
+            override fun onTabUnselected(t: TabLayout.Tab) {}
+            override fun onTabReselected(t: TabLayout.Tab) {}
+        })
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(SafeInsets.BARS)
             v.setPadding(b.left, b.top, b.right, b.bottom)
             insets
@@ -106,6 +138,7 @@ class MaintenanceActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("th_photo_mode", photoMode.name)
+        outState.putInt("th_tab", tab)
         pendingPhoto?.let { outState.putParcelable("th_pending_photo", it) }
     }
 
@@ -115,26 +148,57 @@ class MaintenanceActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        body.removeAllViews()
         val book = Maintenance.load(this)
-        val bike = BikeMemory.selected(this)
+        header.removeAllViews()
+        header.addView(text(getString(R.string.maint_title), 24f, R.color.text_primary, font = R.font.archivo_black))
+        BikeMemory.selected(this)?.let { header.addView(text(it.name, 13f, R.color.brand_gold)) }
+        body.removeAllViews()
+        when (tab) {
+            TAB_TASKS -> renderTasks(book)
+            TAB_FUEL -> renderFuel(book)
+            else -> renderOverview(book)
+        }
+    }
 
-        body.addView(text(getString(R.string.maint_title), 22f, R.color.text_primary, bold = true))
-        bike?.let { body.addView(text(it.name, 13f, R.color.brand_orange)) }
+    private fun selectTab(i: Int) {
+        tabs.getTabAt(i)?.select()
+    }
 
+    // ---------------------------------------------------------------- tab: overview
+
+    private fun renderOverview(book: Maintenance.Book) {
         // Odometer.
         card { c ->
-            c.addView(label(getString(R.string.maint_odometer)))
+            c.addView(label("🏍️  " + getString(R.string.maint_odometer)))
             val odo = book.odometer
-            c.addView(text(odo?.let { Maintenance.fmtKm(it) } ?: getString(R.string.maint_odometer_unset), if (odo != null) 30f else 15f,
+            c.addView(text(odo?.let { Maintenance.fmtKm(it) } ?: getString(R.string.maint_odometer_unset), if (odo != null) 34f else 15f,
                 R.color.text_primary, bold = odo != null, font = if (odo != null) R.font.archivo_black else null))
             c.addView(text(getString(R.string.maint_odometer_hint), 12f, R.color.text_secondary))
-            c.addView(button(getString(R.string.maint_fix_km)) { askOdometer(book.odometer) })
+            c.addView(row(
+                button(getString(R.string.maint_fix_km)) { askOdometer(book.odometer) },
+                button(getString(R.string.thdash_take_photo), filled = true) { photo(PhotoMode.DASH, camera = true) },
+            ))
         }
+
+        // Fuel + next service, side by side.
+        val loc = Locale.getDefault()
+        val est = FuelTank.estimate(this, book)
+        val pct = est?.percent
+        val fuelSub = est?.liters?.let { l ->
+            String.format(loc, "≈ %.1f L", l) + (est.rangeKm?.let { " · " + Maintenance.fmtKm(it) } ?: "")
+        } ?: getString(R.string.thtank_tap_setup)
+        val urgent = runCatching { Maintenance.mostUrgent(this) }.getOrNull()
+        tileRow(
+            tile("⛽  " + getString(R.string.thtank_title), pct?.let { String.format(loc, "%.0f%%", it) } ?: "—", 30f,
+                fuelSub, pct, fuelColor(pct)) { selectTab(TAB_FUEL) },
+            tile("🔧  " + getString(R.string.thnext_service), urgent?.task?.name ?: getString(R.string.thall_ok_short), 16f,
+                urgent?.let { Maintenance.statusText(this, it) } ?: "", urgent?.let { it.fraction * 100.0 },
+                levelColor(urgent?.level)) { selectTab(TAB_TASKS) },
+        )
 
         // Dash photo → AI reading.
         card { c ->
-            c.addView(label(getString(R.string.thdash_title)))
+            c.addView(label("📷  " + getString(R.string.thdash_title)))
             val last = DashReader.lastReading(this, book.bikeKey)
             if (last != null) {
                 c.addView(text(readingSummary(last), 14f, R.color.text_primary))
@@ -157,29 +221,23 @@ class MaintenanceActivity : AppCompatActivity() {
             })
             c.addView(button(getString(R.string.thdash_api_key)) { askApiKey(null) })
         }
+    }
 
-        // Tasks.
-        body.addView(section(getString(R.string.maint_tasks)))
-        for (t in book.tasks.filter { it.enabled }.sortedByDescending { Maintenance.status(book, it).fraction }) {
+    // ---------------------------------------------------------------- tab: tasks
+
+    private fun renderTasks(book: Maintenance.Book) {
+        val tasks = book.tasks.filter { it.enabled }.sortedByDescending { Maintenance.status(book, it).fraction }
+        for (t in tasks) {
             val s = Maintenance.status(book, t)
+            val col = levelColor(s.level)
             card { c ->
-                c.addView(text(t.name, 16f, R.color.text_primary, bold = true))
-                val col = when (s.level) {
-                    Maintenance.Level.DUE -> R.color.status_error
-                    Maintenance.Level.SOON -> R.color.status_busy
-                    Maintenance.Level.OK -> R.color.status_live
-                    Maintenance.Level.UNKNOWN -> R.color.text_secondary
-                }
+                val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                head.addView(text(t.name, 16f, R.color.text_primary, bold = true),
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                head.addView(pill(levelLabel(s.level), col))
+                c.addView(head)
                 c.addView(text(Maintenance.statusText(this, s), 13f, col))
-                if (s.level != Maintenance.Level.UNKNOWN) {
-                    c.addView(LinearProgressIndicator(this).apply {
-                        max = 100
-                        progress = (s.fraction * 100).toInt()
-                        setIndicatorColor(color(col))
-                        trackColor = color(R.color.surface_high)
-                        layoutParams = lp().apply { topMargin = dp(6) }
-                    })
-                }
+                if (s.level != Maintenance.Level.UNKNOWN) c.addView(bar(s.fraction * 100.0, col, 6))
                 c.addView(text(intervalText(t), 12f, R.color.text_secondary))
                 c.addView(row(
                     button(getString(R.string.maint_done), filled = true) { askDone(t, book.odometer) },
@@ -187,55 +245,157 @@ class MaintenanceActivity : AppCompatActivity() {
                 ))
             }
         }
-        body.addView(button(getString(R.string.maint_add_task)) { editTask(null, book) })
-        body.addView(button(getString(R.string.thplan_import)) { askPhotoSource(PhotoMode.PLAN) })
-        body.addView(button(getString(R.string.maint_plan_125)) { askPlan125() })
-
-        // Fuel.
-        body.addView(section(getString(R.string.maint_fuel)))
+        body.addView(section("🗂️  " + getString(R.string.thplan_manage)))
         card { c ->
-            // Fuel in the tank (estimate, RideScreen AA TH).
-            val est = FuelTank.estimate(this, book)
-            c.addView(text(tankText(book, est), if (est?.liters != null) 18f else 13f,
-                if (est?.percent != null && est.percent < 20) R.color.status_error else R.color.text_primary,
-                bold = est?.liters != null))
+            c.addView(button(getString(R.string.maint_add_task)) { editTask(null, book) })
+            c.addView(button(getString(R.string.thplan_import), filled = true) { askPhotoSource(PhotoMode.PLAN) })
+        }
+        history(book, fuel = false)
+    }
+
+    // ---------------------------------------------------------------- tab: fuel
+
+    private fun renderFuel(book: Maintenance.Book) {
+        val loc = Locale.getDefault()
+        // Tank gauge.
+        val est = FuelTank.estimate(this, book)
+        card { c ->
+            c.addView(label("⛽  " + getString(R.string.thtank_title)))
+            val pct = est?.percent
+            if (pct != null) {
+                c.addView(text(String.format(loc, "%.0f%%", pct), 40f, fuelColor(pct), font = R.font.archivo_black))
+                c.addView(bar(pct, fuelColor(pct), 12))
+            }
+            c.addView(text(tankText(book, est), if (pct != null) 15f else 13f, R.color.text_primary, bold = pct != null))
             est?.let { c.addView(text(tankBasis(it), 12f, R.color.text_secondary)) }
             c.addView(button(getString(R.string.thtank_settings)) { askTank(book) })
+        }
+        // Refuel actions.
+        body.addView(row(
+            button(getString(R.string.maint_refuel), filled = true) { askRefuel(null) },
+            button(getString(R.string.threceipt_button)) { askPhotoSource(PhotoMode.RECEIPT) },
+        ))
+        // Today's Thai price for the chosen product (filled in off the main thread).
+        card { c ->
+            c.addView(label("🏷️  " + getString(R.string.thprice_title)))
+            val priceLine = text(getString(R.string.thprice_loading, ThaiFuelPrice.kind(this)), 15f, R.color.text_primary, bold = true)
+            c.addView(priceLine)
+            loadPrice { p ->
+                priceLine.text = p?.let { getString(R.string.thprice_today, it.name, String.format(loc, "%.2f", it.today)) }
+                    ?: getString(R.string.thprice_unavailable)
+            }
+            c.addView(button(getString(R.string.thprice_kind)) { askFuelKind() })
+        }
+        // Real consumption.
+        card { c ->
+            c.addView(label("📈  " + getString(R.string.thcons_title)))
             val cons = Maintenance.consumption(book)
             c.addView(text(
                 if (cons == null) getString(R.string.maint_fuel_need_two)
-                else getString(R.string.maint_fuel_stats, String.format(Locale.getDefault(), "%.2f", cons.first),
+                else getString(R.string.maint_fuel_stats, String.format(loc, "%.2f", cons.first),
                     cons.second?.let { Money.perKm(it) } ?: "—", cons.third),
-                14f, R.color.text_primary,
+                15f, R.color.text_primary, bold = cons != null,
             ))
             c.addView(text(getString(R.string.maint_fuel_hint), 12f, R.color.text_secondary))
-            // Today's Thai price for the chosen product (filled in off the main thread).
-            val priceLine = text(getString(R.string.thprice_loading, ThaiFuelPrice.kind(this)), 12f, R.color.text_secondary)
-            c.addView(priceLine)
-            loadPrice { p -> priceLine.text = p?.let { getString(R.string.thprice_today, it.name, String.format(Locale.getDefault(), "%.2f", it.today)) }
-                ?: getString(R.string.thprice_unavailable) }
-            c.addView(row(
-                button(getString(R.string.maint_refuel), filled = true) { askRefuel(null) },
-                button(getString(R.string.threceipt_button)) { askPhotoSource(PhotoMode.RECEIPT) },
-            ))
-            c.addView(button(getString(R.string.thprice_kind)) { askFuelKind() })
         }
+        history(book, fuel = true)
+    }
 
-        // History.
-        val log = book.log.sortedByDescending { it.at }.take(20)
-        if (log.isNotEmpty()) {
-            body.addView(section(getString(R.string.maint_history)))
-            val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
-            for (e in log) {
-                val what = when (e.kind) {
-                    "fuel" -> "⛽ " + String.format(Locale.getDefault(), "%.2f L", e.liters ?: 0.0) +
-                        (e.euros?.let { " · " + Money.fmt(it) } ?: "")
-                    else -> "🔧 " + (book.tasks.firstOrNull { it.id == e.taskId }?.name ?: e.taskId.orEmpty()) +
-                        " · " + Maintenance.fmtKm(e.km)
+    // ---------------------------------------------------------------- shared pieces
+
+    private fun history(book: Maintenance.Book, fuel: Boolean) {
+        val log = book.log.filter { (it.kind == "fuel") == fuel }.sortedByDescending { it.at }.take(20)
+        if (log.isEmpty()) return
+        body.addView(section("🕘  " + getString(R.string.maint_history)))
+        val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        card { c ->
+            log.forEachIndexed { i, e ->
+                val what = if (e.kind == "fuel") {
+                    String.format(Locale.getDefault(), "%.2f L", e.liters ?: 0.0) + (e.euros?.let { " · " + Money.fmt(it) } ?: "")
+                } else {
+                    (book.tasks.firstOrNull { it.id == e.taskId }?.name ?: e.taskId.orEmpty()) + " · " + Maintenance.fmtKm(e.km)
                 }
-                body.addView(text("${df.format(Date(e.at))} — $what", 13f, R.color.text_secondary))
+                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                line.addView(text(what, 14f, R.color.text_primary), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                line.addView(text(df.format(Date(e.at)), 12f, R.color.text_secondary).apply { gravity = Gravity.END })
+                line.setPadding(0, dp(6), 0, dp(6))
+                c.addView(line)
+                if (i < log.size - 1) c.addView(View(this).apply {
+                    setBackgroundColor(color(R.color.outline))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
+                })
             }
         }
+    }
+
+    private fun levelColor(level: Maintenance.Level?) = when (level) {
+        Maintenance.Level.DUE -> R.color.status_error
+        Maintenance.Level.SOON -> R.color.status_busy
+        Maintenance.Level.OK -> R.color.status_live
+        else -> R.color.text_secondary
+    }
+
+    private fun levelLabel(level: Maintenance.Level) = getString(when (level) {
+        Maintenance.Level.DUE -> R.string.thlevel_due
+        Maintenance.Level.SOON -> R.string.thlevel_soon
+        Maintenance.Level.OK -> R.string.thlevel_ok
+        Maintenance.Level.UNKNOWN -> R.string.thlevel_unknown
+    })
+
+    private fun fuelColor(pct: Double?) = when {
+        pct == null -> R.color.text_secondary
+        pct < FuelAlerts.LOW_PERCENT -> R.color.status_error
+        pct < 40 -> R.color.status_busy
+        else -> R.color.status_live
+    }
+
+    /** Thick rounded progress bar, [pct] 0–100. */
+    private fun bar(pct: Double, colorRes: Int, thicknessDp: Int) = LinearProgressIndicator(this).apply {
+        max = 100
+        progress = pct.coerceIn(0.0, 100.0).toInt()
+        setIndicatorColor(color(colorRes))
+        trackColor = color(R.color.surface_high)
+        trackThickness = dp(thicknessDp)
+        trackCornerRadius = dp(thicknessDp)
+        layoutParams = lp().apply { topMargin = dp(8); bottomMargin = dp(4) }
+    }
+
+    /** Small rounded status label. */
+    private fun pill(s: String, colorRes: Int) = TextView(this).apply {
+        text = s
+        textSize = 11f
+        setTextColor(color(R.color.on_brand))
+        setPadding(dp(10), dp(3), dp(10), dp(3))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+            setColor(color(colorRes))
+        }
+    }
+
+    /** Tappable summary tile for the overview row. */
+    private fun tile(title: String, value: String, valueSize: Float, sub: String, pct: Double?, colorRes: Int, onClick: () -> Unit) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_stat_tile)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            setOnClickListener { onClick() }
+            addView(label(title))
+            addView(text(value, valueSize, if (pct != null) colorRes else R.color.text_primary,
+                bold = true, font = if (valueSize >= 24f) R.font.archivo_black else null).apply { maxLines = 2 })
+            if (pct != null) addView(bar(pct, colorRes, 6))
+            if (sub.isNotBlank()) addView(text(sub, 12f, R.color.text_secondary).apply { maxLines = 3 })
+        }
+
+    private fun tileRow(vararg tiles: View) {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = lp().apply { topMargin = dp(10) }
+        }
+        tiles.forEachIndexed { i, v ->
+            r.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = dp(10) })
+        }
+        body.addView(r)
     }
 
     private fun intervalText(t: Maintenance.Task): String {
@@ -693,6 +853,9 @@ class MaintenanceActivity : AppCompatActivity() {
     private fun color(id: Int) = ContextCompat.getColor(this, id)
 
     companion object {
+        private const val TAB_OVERVIEW = 0
+        private const val TAB_TASKS = 1
+        private const val TAB_FUEL = 2
         const val EXTRA_ACTION = "th_action"
         const val ACTION_DASH_PHOTO = "dash_photo"
         fun start(ctx: Context) = ctx.startActivity(Intent(ctx, MaintenanceActivity::class.java))

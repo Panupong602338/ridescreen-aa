@@ -55,6 +55,7 @@ class TrafficLightsActivity : AppCompatActivity() {
             setTextColor(color(R.color.text_primary))
             typeface = ResourcesCompat.getFont(context, R.font.archivo_black)
         })
+        root.addView(body(getString(R.string.thtl_how)))  // RideScreen AA TH: what this screen does
         status = body(getString(R.string.tl_progress_trips))
         root.addView(status)
 
@@ -63,7 +64,7 @@ class TrafficLightsActivity : AppCompatActivity() {
             setMultiTouchControls(true)
             setUseDataConnection(true)
             controller.setZoom(13.0)
-            controller.setCenter(GeoPoint(41.3874, 2.1686))
+            controller.setCenter(GeoPoint(13.7563, 100.5018))  // Bangkok until the trips load
         }
         // The map scrolls itself; don't let the page steal its drags.
         map.setOnTouchListener { v, e ->
@@ -81,10 +82,7 @@ class TrafficLightsActivity : AppCompatActivity() {
         root.addView(header(getString(R.string.tl_worst_title)))
         lights = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(lights)
-        root.addView(header(getString(R.string.gw_title)))
-        root.addView(body(getString(R.string.gw_intro)))
         wave = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(wave)
         root.addView(header(getString(R.string.tl_routes_title)))
         routes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(routes)

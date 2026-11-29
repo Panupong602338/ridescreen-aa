@@ -16,9 +16,7 @@ object HelpMenu {
 
     fun show(activity: Activity, shareLogs: () -> Unit, reportProblem: () -> Unit, extras: List<Pair<String, () -> Unit>> = emptyList()) {
         val items = listOf(
-            activity.getString(R.string.help_guide) to { openGuide(activity) },
             activity.getString(R.string.help_interfaces) to { showInterfacesTip(activity) },
-            activity.getString(R.string.help_watch_guide) to { openUrl(activity, WATCH_GUIDE_URL) },
             activity.getString(R.string.help_share_logs) to shareLogs,
             activity.getString(R.string.help_whats_new) to { WhatsNew.show(activity) },
             activity.getString(R.string.help_report) to reportProblem,
@@ -94,6 +92,7 @@ object TelemetryNotice {
 
     fun maybeShow(activity: Activity) {
         val p = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (BuildConfig.TELEMETRY_URL.isBlank()) return  // RideScreen AA TH: this build sends no reports
         if (p.getBoolean(KEY, false) || activity.isFinishing || activity.isDestroyed) return
         p.edit().putBoolean(KEY, true).apply()
         MaterialAlertDialogBuilder(activity)
