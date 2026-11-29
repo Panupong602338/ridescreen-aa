@@ -55,4 +55,14 @@ class DashOcrTest {
         val r = DashOcr.parseReceipt(listOf("PRICE 40.00", "TOTAL 200.00"))
         assertEquals(5.0, r.liters!!, 0.001)
     }
+
+    @Test fun receipt_thai_fromOpenThaiOcr() {
+        // Rows as ThaiOcrCore read a rendered receipt (loopless font: ปริมาณ lost its ิ).
+        val r = DashOcr.parseReceipt(listOf("ปตท. สาขาลาดพร้าว", "แก๊สโซฮอล์ 95", "ราคา/ลิตร 37.44", "ปรมาณ 2.671 ลิตร", "รวมเงิน 100.00 บาท"))
+        assertEquals(2.671, r.liters!!, 0.001)
+        assertEquals(37.44, r.pricePerLiter!!, 0.001)
+        assertEquals(100.0, r.amount!!, 0.001)
+        assertEquals("PTT", r.station)
+        assertEquals("แก๊สโซฮอล์ 95", r.fuel)
+    }
 }

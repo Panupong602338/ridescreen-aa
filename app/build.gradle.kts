@@ -145,6 +145,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // RideScreen AA TH: dash / receipt photo reader, on-device and offline (DashReader.kt).
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // RideScreen AA TH: Thai receipt OCR (OpenThai models, ThaiOcr.kt).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // v2.3 passenger mode: phone-to-phone over Bluetooth (PaxLink).
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     // Donations in the Play build (Google Play Billing; Play requires Billing Library 8+).

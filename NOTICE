@@ -110,3 +110,8 @@ Fonts (visual test build)
     SIL Open Font License 1.1 (licenses/OFL-IBMPlexSansThaiLooped.txt). Bundled
     in app/src/main/res/font-th/ (RideScreen AA TH): on Thai phones it replaces
     the Archivo files of the same name, since Archivo has no Thai glyphs.
+  * OpenThai2.2-OCR-Text (iApp Technology), Apache License 2.0, including
+    PP-OCRv6 tiny models by the PaddlePaddle Authors. Model files in
+    app/src/main/assets/openthai/; the Kotlin port of its runtime is
+    ThaiOcrCore.kt. See licenses/NOTICE-OpenThai-OCR.txt.
+  * ONNX Runtime (Microsoft), MIT License.

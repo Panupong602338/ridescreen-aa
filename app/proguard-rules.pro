@@ -28,3 +28,7 @@
 # OpenCfMoto entry points + BuildConfig.
 -keep class dev.zanderp.opencfmoto.MainActivity { *; }
 -keep class dev.zanderp.opencfmoto.** { *; }
+
+# ONNX Runtime (Thai receipt OCR): JNI looks these up by name.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

@@ -83,10 +83,18 @@ object DashReader {
         return DashOcr.parseDash(lines, System.currentTimeMillis())
     }
 
+    /**
+     * Receipts are Thai: OpenThai OCR ([ThaiOcr]) reads the Thai labels (ลิตร, ราคา, รวมเงิน), and
+     * ML Kit's lines are added after them as a second opinion on the numbers (angled photos).
+     */
     fun readReceipt(ctx: Context, uri: Uri): Receipt {
-        val lines = recognize(ctx, uri)
-        LogBus.log("[RECEIPT-OCR] ${lines.size} lines")
-        return DashOcr.parseReceipt(lines)
+        val thai = runCatching { ThaiOcr.read(ctx, uri) }
+            .onFailure { LogBus.log("[RECEIPT-OCR] Thai OCR failed: ${it.message}") }
+            .getOrDefault(emptyList())
+        val latin = runCatching { recognize(ctx, uri) }.getOrDefault(emptyList())
+        if (thai.isEmpty() && latin.isEmpty()) throw ReadError(R.string.thdash_err_ocr)
+        LogBus.log("[RECEIPT-OCR] ${thai.size} Thai rows + ${latin.size} ML Kit lines")
+        return DashOcr.parseReceipt(thai + latin)
     }
 
     // ---------------------------------------------------------------- json
@@ -190,21 +198,35 @@ object DashOcr {
         )
     }
 
-    private val BRANDS = listOf("PTT", "BANGCHAK", "SHELL", "CALTEX", "ESSO", "SUSCO", "PURE", "PT ", "BCP")
-    private val FUEL_RX = Regex("""GASOHOL|BENZIN|DIESEL|PREMIUM|SUPER POWER|\bE(10|20|85)\b|\bB(7|10|20)\b|\b(91|95|98)\b""")
-    private val NOT_FUEL = listOf("PRICE", "TOTAL", "AMOUNT", "AMT", "CASH", "THB", "BAHT", "VAT", "TAX", "LITR", "LTR", "VOL")
+    /** Text on the receipt → brand shown in the app (English and Thai spellings). */
+    private val BRANDS = listOf(
+        "PTT" to "PTT", "ปตท" to "PTT", "BANGCHAK" to "BANGCHAK", "BCP" to "BANGCHAK", "บางจาก" to "BANGCHAK",
+        "SHELL" to "SHELL", "เชลล์" to "SHELL", "CALTEX" to "CALTEX", "คาลเท็กซ์" to "CALTEX", "ESSO" to "ESSO",
+        "เอสโซ่" to "ESSO", "SUSCO" to "SUSCO", "ซัสโก้" to "SUSCO", "PURE" to "PURE", "พีที" to "PT", "PT " to "PT",
+    )
+    private val FUEL_RX = Regex(
+        """GASOHOL|BENZIN|DIESEL|PREMIUM|SUPER POWER|\bE(10|20|85)\b|\bB(7|10|20)\b|\b(91|95|98)\b""" +
+            """|โซฮอล|เบนซิน|ดีเซล|พรีเมียม|ซูเปอร์|พาวเวอร์""",
+    )
+    private val NOT_FUEL = listOf(
+        "PRICE", "TOTAL", "AMOUNT", "AMT", "CASH", "THB", "BAHT", "VAT", "TAX", "LITR", "LTR", "VOL",
+        "ราคา", "รวม", "บาท", "ลิตร", "ภาษี", "ยอด", "ปริมาณ",
+    )
 
     fun parseReceipt(lines: List<String>): DashReader.Receipt {
         val up = lines.map { it.uppercase() }
-        val priceKeys = listOf("PRICE", "UNIT", "/L", "@", "PER L")
+        val priceKeys = listOf("PRICE", "UNIT", "/L", "@", "PER L", "ราคา", "/ลิตร", "ต่อลิตร")
         fun keyed(keys: List<String>, except: List<String> = emptyList(), ok: (Double) -> Boolean): Double? =
             lines.indices.filter { i -> keys.any { up[i].contains(it) } && except.none { up[i].contains(it) } }
                 .firstNotNullOfOrNull { i -> after(lines, i).firstOrNull(ok) }
 
-        var liters = keyed(listOf("LITRE", "LITER", "LTR", "VOLUME", "QTY", "ลิตร"), except = priceKeys) { it in 0.1..60.0 }
+        var liters = keyed(listOf("LITRE", "LITER", "LTR", "VOLUME", "QTY", "ลิตร", "ปริมาณ"), except = priceKeys) { it in 0.1..60.0 }
             ?: up.firstNotNullOfOrNull { l -> Regex("""(\d+[.,]\d+)\s*L\b""").find(l)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() }
         var price = keyed(priceKeys) { it in 15.0..80.0 }
-        var amount = keyed(listOf("TOTAL", "AMOUNT", "AMT", "NET", "CASH", "THB", "BAHT", "บาท"), except = priceKeys) { it in 1.0..5000.0 }
+        var amount = keyed(
+            listOf("TOTAL", "AMOUNT", "AMT", "NET", "CASH", "THB", "BAHT", "รวม", "จำนวนเงิน", "ยอด", "เงินสด", "ชำระ", "บาท"),
+            except = priceKeys,
+        ) { it in 1.0..5000.0 }
 
         // Fill what's missing (or not found by label) from litres × price ≈ amount.
         if (liters == null || price == null || amount == null) {
@@ -224,7 +246,7 @@ object DashOcr {
         if (amount == null && price != null && liters != null) amount = liters * price
         if (price == null && liters != null && amount != null && liters > 0) price = amount / liters
 
-        val station = BRANDS.firstOrNull { b -> up.any { it.contains(b) } }?.trim()?.let { if (it == "BCP") "BANGCHAK" else it }
+        val station = BRANDS.firstOrNull { (key, _) -> up.any { it.contains(key) } }?.second
         val fuel = lines.firstOrNull { l ->
             val u = l.uppercase()
             FUEL_RX.containsMatchIn(u) && NOT_FUEL.none { u.contains(it) } && u.any { it.isLetter() }
