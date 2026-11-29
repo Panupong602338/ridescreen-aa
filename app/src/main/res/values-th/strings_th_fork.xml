@@ -26,4 +26,19 @@
     <string name="thdash_err_network">เชื่อมต่อบริการ AI ไม่ได้ ตรวจเน็ตมือถือ</string>
     <string name="thdash_err_parse">อ่านคำตอบไม่ได้ ลองรูปอื่น</string>
     <string name="thdash_err_refused">AI ปฏิเสธรูปนี้ ลองรูปอื่น</string>
+    <string name="thfuel_osm_subtitle">ปั๊มในระยะ %1$d km จาก OpenStreetMap · ไม่มีราคา · แตะเพื่อนำทาง</string>
+    <string name="thfuel_osm_none">ไม่พบปั๊มน้ำมันใกล้ๆ ใน OpenStreetMap</string>
+    <string name="thtank_settings">⛽ ตั้งค่าถังน้ำมัน</string>
+    <string name="thtank_settings_msg">ใส่ความจุถังตามคู่มือรถ ส่วนอัตราสิ้นเปลืองไม่ต้องใส่ก็ได้ แอพจะใช้ค่าจริงจากการเติมเต็มถัง</string>
+    <string name="thtank_capacity">ความจุถัง (ลิตร)</string>
+    <string name="thtank_consumption">อัตราสิ้นเปลือง ลิตร/100 km (ไม่บังคับ)</string>
+    <string name="thtank_need_capacity">ตั้งค่าความจุถังก่อน แอพจึงจะประมาณน้ำมันที่เหลือได้</string>
+    <string name="thtank_need_anchor">บันทึกการเติมเต็มถัง หรืออ่านค่าจากรูปหน้าจอ เพื่อเริ่มประมาณน้ำมัน</string>
+    <string name="thtank_need_consumption">วิ่งไปแล้ว %1$s km ตั้งแต่เติมล่าสุด บันทึกการเติมเต็มถังสองครั้ง หรือใส่อัตราสิ้นเปลือง เพื่อประมาณเป็นลิตร</string>
+    <string name="thtank_now">น้ำมันในถังประมาณ %1$s ลิตร (~%2$s%%)</string>
+    <string name="thtank_range"> · วิ่งได้อีกราว %1$s</string>
+    <string name="thtank_basis_fill">นับจากเติมเต็มถังเมื่อ %1$s วิ่งไปแล้ว %2$s km</string>
+    <string name="thtank_basis_dash">นับจากรูปหน้าจอเมื่อ %1$s วิ่งไปแล้ว %2$s km</string>
+    <string name="thtank_basis_cons">%1$s ลิตร/100 km</string>
+    <string name="thtank_disclaimer">เป็นค่าประมาณ นับเฉพาะทริปที่แอพบันทึก ถ่ายรูปหน้าจอเป็นระยะเพื่อแก้ค่าให้ตรง</string>
 </resources>

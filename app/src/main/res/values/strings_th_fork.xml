@@ -27,4 +27,19 @@
     <string name="thdash_err_network">No connection to the AI service. Check mobile data.</string>
     <string name="thdash_err_parse">The answer couldn\'t be read. Try another photo.</string>
     <string name="thdash_err_refused">The AI declined this photo. Try another one.</string>
+    <string name="thfuel_osm_subtitle">Stations within %1$d km from OpenStreetMap · no prices · tap to navigate</string>
+    <string name="thfuel_osm_none">No petrol stations found nearby on OpenStreetMap.</string>
+    <string name="thtank_settings">⛽ Tank settings</string>
+    <string name="thtank_settings_msg">Tank size from the owner\'s manual. Consumption is optional: leave it empty to use the real one from your full-tank refuels.</string>
+    <string name="thtank_capacity">Tank size (L)</string>
+    <string name="thtank_consumption">Consumption L/100 km (optional)</string>
+    <string name="thtank_need_capacity">Set the tank size to estimate the fuel left.</string>
+    <string name="thtank_need_anchor">Log a full-tank refuel or read the dash photo to start the estimate.</string>
+    <string name="thtank_need_consumption">%1$s km since the last fill. Log two full refuels or enter your consumption to estimate litres.</string>
+    <string name="thtank_now">In the tank ≈ %1$s L (~%2$s%%)</string>
+    <string name="thtank_range"> · ≈ %1$s left</string>
+    <string name="thtank_basis_fill">From the full tank on %1$s, %2$s km since</string>
+    <string name="thtank_basis_dash">From the dash photo on %1$s, %2$s km since</string>
+    <string name="thtank_basis_cons">%1$s L/100 km</string>
+    <string name="thtank_disclaimer">Estimate: only rides recorded by the app count. Take a dash photo now and then to correct it.</string>
 </resources>

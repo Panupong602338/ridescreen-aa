@@ -152,6 +152,13 @@ class MaintenanceActivity : AppCompatActivity() {
         // Fuel.
         body.addView(section(getString(R.string.maint_fuel)))
         card { c ->
+            // Fuel in the tank (estimate, RideScreen AA TH).
+            val est = FuelTank.estimate(this, book)
+            c.addView(text(tankText(book, est), if (est?.liters != null) 18f else 13f,
+                if (est?.percent != null && est.percent < 20) R.color.status_error else R.color.text_primary,
+                bold = est?.liters != null))
+            est?.let { c.addView(text(tankBasis(it), 12f, R.color.text_secondary)) }
+            c.addView(button(getString(R.string.thtank_settings)) { askTank(book) })
             val cons = Maintenance.consumption(book)
             c.addView(text(
                 if (cons == null) getString(R.string.maint_fuel_need_two)
@@ -307,6 +314,43 @@ class MaintenanceActivity : AppCompatActivity() {
         dlg.show()
     }
 
+    // ---------------------------------------------------------------- fuel tank
+
+    private fun tankText(book: Maintenance.Book, est: FuelTank.Estimate?): String {
+        val loc = Locale.getDefault()
+        if (FuelTank.capacity(this, book.bikeKey) == null) return getString(R.string.thtank_need_capacity)
+        if (est == null) return getString(R.string.thtank_need_anchor)
+        if (est.liters == null || est.percent == null) return getString(R.string.thtank_need_consumption, String.format(loc, "%.0f", est.kmSince))
+        val range = est.rangeKm?.let { getString(R.string.thtank_range, Maintenance.fmtKm(it)) }.orEmpty()
+        return getString(R.string.thtank_now, String.format(loc, "%.1f", est.liters), String.format(loc, "%.0f", est.percent)) + range
+    }
+
+    private fun tankBasis(e: FuelTank.Estimate): String {
+        val loc = Locale.getDefault()
+        val since = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.anchorAt))
+        val base = getString(if (e.fromDash) R.string.thtank_basis_dash else R.string.thtank_basis_fill, since, String.format(loc, "%.0f", e.kmSince))
+        val cons = e.consumption?.let { " · " + getString(R.string.thtank_basis_cons, String.format(loc, "%.2f", it)) }.orEmpty()
+        return base + cons + "\n" + getString(R.string.thtank_disclaimer)
+    }
+
+    private fun askTank(book: Maintenance.Book) {
+        val cap = number(FuelTank.capacity(this, book.bikeKey)?.let { String.format(Locale.ROOT, "%.1f", it) }, getString(R.string.thtank_capacity), decimal = true)
+        val cons = number(FuelTank.consumptionOverride(this, book.bikeKey)?.let { String.format(Locale.ROOT, "%.2f", it) }, getString(R.string.thtank_consumption), decimal = true)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(cap); addView(cons) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.thtank_settings)
+            .setMessage(R.string.thtank_settings_msg)
+            .setView(padded(box))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                FuelTank.save(this, book.bikeKey,
+                    cap.text.toString().replace(',', '.').toDoubleOrNull(),
+                    cons.text.toString().replace(',', '.').toDoubleOrNull())
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     // ---------------------------------------------------------------- dash reader
 
     private fun withApiKey(then: () -> Unit) {
@@ -365,7 +409,7 @@ class MaintenanceActivity : AppCompatActivity() {
                 progress.dismiss()
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { r ->
-                    DashReader.saveReading(this, bikeKey, r)
+                    DashReader.saveReading(this, bikeKey, r.copy(appKm = Maintenance.load(this).appKm))
                     // Photos taken here are only needed for the request.
                     File(cacheDir, "dash").listFiles()?.forEach { it.delete() }
                     showReading(r)

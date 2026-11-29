@@ -137,6 +137,15 @@ class FuelActivity : AppCompatActivity() {
         btnNear.alpha = if (byDistance) 1f else 0.55f
         list.removeAllViews()
         if (r.outsideSpain) { sub.setText(R.string.fuel_only_spain); return }
+        if (r.fromOsm) {
+            // OpenStreetMap stations (Thailand…): no prices, so nearest first and no price sort.
+            btnCheap.visibility = View.GONE
+            btnNear.visibility = View.GONE
+            if (r.stations.isEmpty()) { sub.setText(R.string.thfuel_osm_none); return }
+            sub.text = getString(R.string.thfuel_osm_subtitle, r.radiusKm)
+            r.stations.take(20).forEach { list.addView(card(it, false)) }
+            return
+        }
         if (r.stations.isEmpty()) { sub.text = getString(R.string.fuel_none, r.radiusKm); return }
         sub.text = getString(R.string.fuel_subtitle, r.radiusKm, r.sourceTime.substringAfter(' ').substringBeforeLast(':').ifBlank { r.sourceTime })
         val cheapest = r.stations.minOf { it.price }
@@ -174,7 +183,7 @@ class FuelActivity : AppCompatActivity() {
         })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-        right.addView(TextView(this).apply {
+        if (!s.price.isNaN()) right.addView(TextView(this).apply {
             text = String.format(Locale.getDefault(), "%.3f €", s.price)
             textSize = 20f
             setTextColor(gold)

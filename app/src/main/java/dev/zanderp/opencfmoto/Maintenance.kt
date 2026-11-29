@@ -117,7 +117,7 @@ object Maintenance {
         Task("coolant", ctx.getString(R.string.maint_coolant), 30000, 36, null, null, firstKm = 30000),
         Task("brakes", ctx.getString(R.string.maint_brakes), 6000, 12, null, null, firstKm = 6000),
         Task("tyres", ctx.getString(R.string.maint_tyres), 6000, 12, null, null, firstKm = 6000),
-        Task("itv", ctx.getString(R.string.maint_itv), null, 24, null, null),
+        Task("itv", ctx.getString(R.string.maint_itv), null, ctx.resources.getInteger(R.integer.thmaint_itv_months), null, null),
         Task("insurance", ctx.getString(R.string.maint_insurance), null, 12, null, null),
     )
 
@@ -138,7 +138,7 @@ object Maintenance {
         Task("brakes", ctx.getString(R.string.maint_brakes), 6000, null, null, null),
         Task("tyres", ctx.getString(R.string.maint_tyres), 5000, null, null, null),
         Task("service", ctx.getString(R.string.maint_service), 6000, 12, null, null),
-        Task("itv", ctx.getString(R.string.maint_itv), null, 24, null, null),
+        Task("itv", ctx.getString(R.string.maint_itv), null, ctx.resources.getInteger(R.integer.thmaint_itv_months), null, null),
         Task("insurance", ctx.getString(R.string.maint_insurance), null, 12, null, null),
     )
 

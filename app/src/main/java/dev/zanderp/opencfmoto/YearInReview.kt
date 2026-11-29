@@ -27,7 +27,6 @@ import kotlin.math.cos
 
 /** "Your year on the bike": numbers for a year or a month, the story cards, and the share image. */
 object YearInReview {
-    private const val BCN_MADRID_KM = 620.0
     private const val MAX_PLAUSIBLE_KMH = 150
     /** Marker for the "your zone" card, which shows the heat map instead of a number. */
     const val ZONE = "🗺️"
@@ -88,9 +87,11 @@ object YearInReview {
     fun cards(ctx: Context, s: Stats): List<Card> {
         val loc = Locale.getDefault()
         val out = ArrayList<Card>()
-        val comp = if (s.km >= BCN_MADRID_KM)
-            ctx.getString(R.string.yir_km_times, String.format(loc, "%.1f", s.km / BCN_MADRID_KM))
-        else ctx.getString(R.string.yir_km_percent, (s.km / BCN_MADRID_KM * 100).toInt())
+        // Reference trip: Barcelona → Madrid (620 km); Thai: Bangkok → Chiang Mai (values-th).
+        val refKm = ctx.resources.getInteger(R.integer.thyir_ref_km).toDouble()
+        val comp = if (s.km >= refKm)
+            ctx.getString(R.string.yir_km_times, String.format(loc, "%.1f", s.km / refKm))
+        else ctx.getString(R.string.yir_km_percent, (s.km / refKm * 100).toInt())
         out += Card("🏍️", String.format(loc, "%,.0f", s.km), ctx.getString(R.string.yir_km), comp)
         out += Card("📅", s.days.toString(), ctx.getString(R.string.yir_days),
             ctx.getString(R.string.yir_days_sub, s.trips.size, String.format(loc, "%.0f", s.hours)))

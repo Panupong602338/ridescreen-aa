@@ -25,7 +25,26 @@ object FuelStations {
         val distanceM: Float,
     )
 
-    class Result(val stations: List<Station>, val radiusKm: Int, val sourceTime: String, val outsideSpain: Boolean)
+    /** [fromOsm]: stations from OpenStreetMap (outside Spain, e.g. Thailand) — no prices, [Station.price] is NaN. */
+    class Result(
+        val stations: List<Station>, val radiusKm: Int, val sourceTime: String, val outsideSpain: Boolean,
+        val fromOsm: Boolean = false,
+    )
+
+    /** Rough Thailand bounding box: there the Spanish price tiles are skipped and OSM is used directly. */
+    fun inThailand(lat: Double, lon: Double) = lat in 5.5..20.6 && lon in 97.3..105.7
+
+    /** Blocking (network): fuel stations from OpenStreetMap, nearest first, widening 5 → 15 → 40 km. */
+    fun nearOsm(here: Location): Result {
+        val places = OverpassClient.nearbyByTag("amenity=fuel", here.latitude, here.longitude, 5_000, 25)
+        val out = FloatArray(1)
+        val stations = places.map { p ->
+            Location.distanceBetween(here.latitude, here.longitude, p.lat, p.lon, out)
+            Station(p.lat, p.lon, Double.NaN, p.name, p.subtitle, "", "", out[0])
+        }.sortedBy { it.distanceM }
+        val radiusKm = stations.lastOrNull()?.let { kotlin.math.ceil(it.distanceM / 1000.0).toInt() } ?: 40
+        return Result(stations, radiusKm, "", outsideSpain = false, fromOsm = true)
+    }
 
     private class Tile(val at: Long, val time: String, val rows: List<DoubleArrayWithText>?)
     private class DoubleArrayWithText(val lat: Double, val lon: Double, val price: Double, val text: Array<String>)
@@ -48,6 +67,7 @@ object FuelStations {
      * Sorted cheapest first; the caller re-sorts by distance if the rider wants that.
      */
     fun near(here: Location): Result {
+        if (inThailand(here.latitude, here.longitude)) return nearOsm(here)
         var time = ""
         var anyTile = false
         for (radius in intArrayOf(5, 10, 20)) {
@@ -67,9 +87,12 @@ object FuelStations {
                 }
             }
             if (found.size >= 3 || radius == 20) {
-                return Result(found.sortedWith(compareBy({ it.price }, { it.distanceM })), radius, time, !anyTile)
+                if (!anyTile) return runCatching { nearOsm(here) }.getOrElse { Result(found, radius, time, true) }
+                return Result(found.sortedWith(compareBy({ it.price }, { it.distanceM })), radius, time, false)
             }
         }
+        // Outside Spain: no price tiles there, so list OSM stations instead (no prices).
+        if (!anyTile) return runCatching { nearOsm(here) }.getOrElse { Result(emptyList(), 20, time, true) }
         return Result(emptyList(), 20, time, !anyTile)
     }
 

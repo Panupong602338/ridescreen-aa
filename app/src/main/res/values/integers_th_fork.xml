@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Year in review reference trip: Barcelona → Madrid. -->
+    <integer name="thyir_ref_km">620</integer>
+    <!-- Default interval of the "itv" maintenance task (Spain: ITV every 2 years). -->
+    <integer name="thmaint_itv_months">24</integer>
+</resources>

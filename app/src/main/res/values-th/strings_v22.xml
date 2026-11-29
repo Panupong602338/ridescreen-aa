@@ -101,7 +101,7 @@
     <!-- v2.2 home (proposal A) -->
     <string name="home_tile_trips">ทริป</string>
     <string name="home_tile_fuel">น้ำมัน</string>
-    <string name="home_tile_fuel_sub">SP95 ใกล้คุณ</string>
+    <string name="home_tile_fuel_sub">ปั๊มใกล้คุณ</string>
     <string name="home_tile_maint">บำรุงรักษา</string>
     <string name="home_tile_tl">ไฟจราจร</string>
     <string name="home_tile_live">แชร์เส้นทางสด</string>

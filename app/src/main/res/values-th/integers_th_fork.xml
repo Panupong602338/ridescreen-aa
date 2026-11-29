@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bangkok → Chiang Mai by road, about 700 km. -->
+    <integer name="thyir_ref_km">700</integer>
+    <!-- Thailand: annual vehicle tax and compulsory insurance (พ.ร.บ.). -->
+    <integer name="thmaint_itv_months">12</integer>
+</resources>

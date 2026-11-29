@@ -52,6 +52,8 @@ object DashReader {
         val tyreRear: Double?,
         val tyreUnit: String?,
         val notes: String,
+        /** [Maintenance.Book.appKm] when the photo was read: lets [FuelTank] count km since. */
+        val appKm: Double? = null,
     )
 
     /** What went wrong, mapped to a string resource the UI can show. */
@@ -219,6 +221,7 @@ object DashReader {
         tyreRear = o.dbl("tyre_rear"),
         tyreUnit = o.str("tyre_unit"),
         notes = o.str("notes").orEmpty(),
+        appKm = o.dbl("app_km"),
     )
 
     private fun toJson(r: Reading) = JSONObject().apply {
@@ -233,5 +236,6 @@ object DashReader {
         put("tyre_rear", r.tyreRear ?: JSONObject.NULL)
         put("tyre_unit", r.tyreUnit ?: JSONObject.NULL)
         put("notes", r.notes)
+        put("app_km", r.appKm ?: JSONObject.NULL)
     }
 }

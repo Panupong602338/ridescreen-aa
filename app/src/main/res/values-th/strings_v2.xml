@@ -40,7 +40,7 @@
     <string name="maint_brakes">ผ้าเบรก (ตรวจเช็ก)</string>
     <string name="maint_tyres">ยาง (ตรวจเช็ก)</string>
     <string name="maint_service">เช็กระยะ</string>
-    <string name="maint_itv">ตรวจสภาพรถ / ต่อภาษี</string>
+    <string name="maint_itv">ต่อภาษีรถประจำปี + พ.ร.บ.</string>
     <string name="maint_insurance">ต่อประกัน</string>
     <string name="maint_status_unknown">แตะแก้ไขเพื่อระบุว่าทำครั้งล่าสุดเมื่อไร</string>
     <string name="maint_status_km_left">อีก %1$s</string>
@@ -82,8 +82,8 @@
     <string name="yir_story_title">ปี %1$s บนมอเตอร์ไซค์ของฉัน</string>
     <string name="yir_empty">ยังไม่มีทริปที่บันทึกใน %1$s</string>
     <string name="yir_km">km ที่ขี่</string>
-    <string name="yir_km_times">เท่ากับขี่ Barcelona → Madrid %1$s รอบ</string>
-    <string name="yir_km_percent">%1$d%% ของระยะ Barcelona → Madrid</string>
+    <string name="yir_km_times">เท่ากับขี่กรุงเทพ → เชียงใหม่ %1$s รอบ</string>
+    <string name="yir_km_percent">%1$d%% ของระยะกรุงเทพ → เชียงใหม่</string>
     <string name="yir_days">วันบนมอเตอร์ไซค์</string>
     <string name="yir_days_sub">%1$d ทริป · ขี่ %2$s ชั่วโมง</string>
     <string name="yir_streak">วันติดต่อกัน</string>

@@ -1674,6 +1674,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<View?>(R.id.btn_maint)?.setOnClickListener { MaintenanceActivity.start(this) }
         val s = try { Maintenance.mostUrgent(this) } catch (_: Exception) { null }
         setTileSub(R.id.btn_maint, s?.let { "${it.task.name}: ${Maintenance.statusText(this, it)}" })
+        // RideScreen AA TH: estimated fuel in the tank on the Petrol tile.
+        val tank = try { FuelTank.estimate(this, Maintenance.load(this)) } catch (_: Exception) { null }
+        setTileSub(R.id.btn_fuel, tank?.liters?.let { String.format(Locale.getDefault(), "≈ %.1f L · ~%.0f%%", it, tank.percent ?: 0.0) }
+            ?: getString(R.string.home_tile_fuel_sub))
         val all = try { TripStore.summaries(this) } catch (_: Exception) { emptyList() }
         val trips = all.count { android.text.format.DateUtils.isToday(it.start) }
         // v2.3 · current streak (🔥 N days in a row), from 2 days on.
