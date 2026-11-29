@@ -2,11 +2,9 @@
 <!-- RideScreen AA TH fork: dash photo reader (Claude vision). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="thdash_title">Read the dash (AI)</string>
-    <string name="thdash_hint">Take a photo of the TFT dash: AI reads the real odometer, fuel and tyre pressures. Needs an Anthropic API key and mobile data.</string>
+    <string name="thdash_hint">Take a photo of the TFT dash: the phone reads the numbers it shows (odometer, trip, range, fuel %, tyre pressures). Free and offline. A bar-graph fuel gauge can\'t be read, only numbers.</string>
     <string name="thdash_take_photo">📷 Photo</string>
     <string name="thdash_pick_photo">🖼️ Gallery</string>
-    <string name="thdash_api_key">Anthropic API key</string>
-    <string name="thdash_api_key_msg">Create a key at console.anthropic.com → API Keys. It stays on this phone only. Each photo costs about 1–2 US cents.</string>
     <string name="thdash_reading">Reading the dash…</string>
     <string name="thdash_result_title">What the dash shows</string>
     <string name="thdash_last_at">Last read: %1$s</string>
@@ -21,12 +19,6 @@
     <string name="thdash_close">Close</string>
     <string name="thdash_camera_denied">Camera permission is needed to take the photo</string>
     <string name="thdash_err_image">Couldn\'t open that photo</string>
-    <string name="thdash_err_key">The API key was rejected. Check it in Anthropic API key.</string>
-    <string name="thdash_err_busy">The AI service is busy. Try again in a minute.</string>
-    <string name="thdash_err_service">The AI service returned an error. Try again later.</string>
-    <string name="thdash_err_network">No connection to the AI service. Check mobile data.</string>
-    <string name="thdash_err_parse">The answer couldn\'t be read. Try another photo.</string>
-    <string name="thdash_err_refused">The AI declined this photo. Try another one.</string>
     <string name="thfuel_osm_subtitle">Stations within %1$d km from OpenStreetMap · no prices · tap to navigate</string>
     <string name="thfuel_osm_none">No petrol stations found nearby on OpenStreetMap.</string>
     <string name="thtank_settings">⛽ Tank settings</string>
@@ -50,11 +42,6 @@
     <string name="thalert_photo_title">📷 Photo of the dash?</string>
     <string name="thalert_photo_text">One photo keeps the odometer and fuel estimate accurate.</string>
     <string name="thalert_photo_switch">Remind me to photograph the dash after a ride</string>
-    <string name="thplan_import">📖 Import plan from a manual photo (AI)</string>
-    <string name="thplan_reading">Reading the maintenance table…</string>
-    <string name="thplan_empty">No maintenance table found in that photo. Photograph the whole table, flat and sharp.</string>
-    <string name="thplan_confirm_title">Plan from your manual</string>
-    <string name="thplan_confirm_msg">Check these rows against the manual before applying. They replace the current plan; your own tasks stay.</string>
     <string name="threceipt_button">🧾 Receipt</string>
     <string name="threceipt_reading">Reading the receipt…</string>
     <string name="thprice_loading">Today\'s price of %1$s…</string>
@@ -77,4 +64,5 @@
     <string name="thlevel_ok">OK</string>
     <string name="thlevel_unknown">Not set</string>
     <string name="thtl_how">How it works: this screen does not show live traffic lights. It reads the trips the app saved and the traffic lights mapped on OpenStreetMap, then shows where you usually stop at a red light and how long you wait. Ride a few times with trip logging on, then open it again.</string>
+    <string name="thdash_err_ocr">Couldn\'t read text in that photo. Try again closer, without glare.</string>
 </resources>

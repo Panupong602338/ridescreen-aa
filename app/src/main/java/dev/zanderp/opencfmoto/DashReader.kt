@@ -3,42 +3,25 @@
 package dev.zanderp.opencfmoto
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Base64
-import com.anthropic.client.okhttp.AnthropicOkHttpClient
-import com.anthropic.core.JsonValue
-import com.anthropic.errors.AnthropicIoException
-import com.anthropic.errors.AnthropicServiceException
-import com.anthropic.errors.PermissionDeniedException
-import com.anthropic.errors.RateLimitException
-import com.anthropic.errors.UnauthorizedException
-import com.anthropic.models.messages.Base64ImageSource
-import com.anthropic.models.messages.ContentBlockParam
-import com.anthropic.models.messages.JsonOutputFormat
-import com.anthropic.models.messages.MessageCreateParams
-import com.anthropic.models.messages.OutputConfig
-import com.anthropic.models.messages.StopReason
-import com.anthropic.models.messages.TextBlockParam
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
-import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /**
- * Reads the bike's TFT dash from a photo with Claude (vision): odometer, trip, fuel, range and
- * tyre pressures. The bike itself sends none of this to the phone (see docs/RE-VEHICLE-TELEMETRY.md),
- * so a photo is the no-hardware way to get real numbers into the maintenance logbook.
+ * Reads numbers from photos on the phone itself (Google ML Kit text recognition, bundled model:
+ * free, offline, no account): the bike's TFT dash (odometer, trip, range, fuel %, tyre pressures)
+ * and fuel receipts (litres, baht, price per litre). The bike sends none of this to the phone
+ * (docs/RE-VEHICLE-TELEMETRY.md), so a photo is the no-hardware way to get real numbers in.
  *
- * The rider brings their own Anthropic API key; it stays in this app's private prefs and is excluded
- * from backups (backup_rules.xml / data_extraction_rules.xml).
+ * ML Kit only reads text: a bar-graph fuel gauge can't be read, only a fuel % printed as digits.
+ * Parsing lives in [DashOcr] (pure, unit-tested).
  */
 object DashReader {
     private const val PREFS = "dash_ai"
-    private const val KEY_API = "api_key"
-    const val MODEL = "claude-opus-5-5"
-    /** Longest image edge sent to the API: dash digits stay sharp, the upload stays small. */
-    private const val MAX_EDGE = 1568
 
     data class Reading(
         val at: Long,
@@ -56,20 +39,14 @@ object DashReader {
         val appKm: Double? = null,
     )
 
+    data class Receipt(val liters: Double?, val amount: Double?, val pricePerLiter: Double?, val fuel: String?, val station: String?)
+
     /** What went wrong, mapped to a string resource the UI can show. */
     class ReadError(val messageRes: Int, cause: Throwable? = null) : Exception(cause)
 
-    // ---------------------------------------------------------------- settings
+    // ---------------------------------------------------------------- storage
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun apiKey(ctx: Context): String? = prefs(ctx).getString(KEY_API, null)?.trim()?.ifBlank { null }
-
-    fun setApiKey(ctx: Context, key: String?) {
-        prefs(ctx).edit().apply {
-            if (key.isNullOrBlank()) remove(KEY_API) else putString(KEY_API, key.trim())
-        }.apply()
-    }
 
     fun lastReading(ctx: Context, bikeKey: String): Reading? =
         prefs(ctx).getString("last_$bikeKey", null)?.let { runCatching { fromJson(JSONObject(it)) }.getOrNull() }
@@ -78,216 +55,38 @@ object DashReader {
         prefs(ctx).edit().putString("last_$bikeKey", toJson(r).toString()).apply()
     }
 
-    // ---------------------------------------------------------------- image
+    // ---------------------------------------------------------------- recognition (blocking: off the main thread)
 
-    /** Loads the photo, scales it down to [MAX_EDGE] and returns base64 JPEG (no line breaks). */
-    fun encodeImage(ctx: Context, uri: Uri): String {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: throw ReadError(R.string.thdash_err_image)
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_EDGE) sample *= 2
-        val decoded = ctx.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: throw ReadError(R.string.thdash_err_image)
-        val edge = maxOf(decoded.width, decoded.height)
-        val bmp = if (edge > MAX_EDGE) {
-            val f = MAX_EDGE.toFloat() / edge
-            Bitmap.createScaledBitmap(decoded, (decoded.width * f).toInt(), (decoded.height * f).toInt(), true)
-        } else decoded
-        val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
-        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-    }
-
-    // ---------------------------------------------------------------- API
-
-    private val PROMPT = """
-        This photo shows the TFT instrument dash of a motorcycle (often a Zontes 368G / 350 / 125 or a
-        similar Carbit/EasyConnect dash), taken by the rider with a phone, possibly at an angle, with glare.
-        Read the values the dash shows and fill the JSON fields:
-        - odometer_km: the total odometer (ODO), in km. Not the trip meter.
-        - trip_km: trip meter A or B if shown.
-        - fuel_bars / fuel_bars_total: lit fuel-gauge segments and the total segment count, if it is a bar gauge.
-        - fuel_percent: fuel level 0-100. If it is a bar gauge, estimate it from the lit segments.
-        - range_km: remaining range if shown.
-        - tyre_front / tyre_rear / tyre_unit: TPMS tyre pressures and their unit exactly as shown ("psi", "bar" or "kPa").
-        - notes: one short sentence in Thai about anything relevant (warning lights, a value that was hard to read).
-        Use null for any value that is not visible or that you cannot read with confidence. Never guess digits.
-        If the dash shows miles, convert odometer_km, trip_km and range_km to km.
-    """.trimIndent()
-
-    private fun nullable(type: String) = mapOf("anyOf" to listOf(mapOf("type" to type), mapOf("type" to "null")))
-
-    private val SCHEMA: JsonOutputFormat.Schema = JsonOutputFormat.Schema.builder()
-        .putAdditionalProperty("type", JsonValue.from("object"))
-        .putAdditionalProperty(
-            "properties",
-            JsonValue.from(
-                mapOf(
-                    "odometer_km" to nullable("number"),
-                    "trip_km" to nullable("number"),
-                    "fuel_bars" to nullable("integer"),
-                    "fuel_bars_total" to nullable("integer"),
-                    "fuel_percent" to nullable("number"),
-                    "range_km" to nullable("number"),
-                    "tyre_front" to nullable("number"),
-                    "tyre_rear" to nullable("number"),
-                    "tyre_unit" to nullable("string"),
-                    "notes" to mapOf("type" to "string"),
-                ),
-            ),
-        )
-        .putAdditionalProperty(
-            "required",
-            JsonValue.from(
-                listOf(
-                    "odometer_km", "trip_km", "fuel_bars", "fuel_bars_total", "fuel_percent",
-                    "range_km", "tyre_front", "tyre_rear", "tyre_unit", "notes",
-                ),
-            ),
-        )
-        .putAdditionalProperty("additionalProperties", JsonValue.from(false))
-        .build()
-
-    /** Blocking network call: run it off the main thread. Throws [ReadError]. */
-    fun read(apiKey: String, jpegBase64: String): Reading =
-        fromJson(ask(apiKey, jpegBase64, PROMPT, SCHEMA).put("at", System.currentTimeMillis()))
-
-    // ---------------------------------------------------------------- fuel receipt
-
-    data class Receipt(val liters: Double?, val amount: Double?, val pricePerLiter: Double?, val fuel: String?, val station: String?)
-
-    private val RECEIPT_PROMPT = """
-        This photo shows a fuel receipt or a fuel pump display from a petrol station (usually in Thailand:
-        PTT, Bangchak, Shell, Caltex, PT, Esso…). Read:
-        - liters: litres dispensed.
-        - amount: total paid, in the receipt's currency (Thai baht on Thai receipts).
-        - price_per_liter: unit price.
-        - fuel: the fuel product as printed (e.g. "แก๊สโซฮอล์ 95").
-        - station: brand or station name.
-        Use null for anything not visible or not readable with confidence. Never guess digits.
-    """.trimIndent()
-
-    private val RECEIPT_SCHEMA: JsonOutputFormat.Schema = objectSchema(
-        mapOf(
-            "liters" to nullable("number"),
-            "amount" to nullable("number"),
-            "price_per_liter" to nullable("number"),
-            "fuel" to nullable("string"),
-            "station" to nullable("string"),
-        ),
-    )
-
-    fun readReceipt(apiKey: String, jpegBase64: String): Receipt {
-        val o = ask(apiKey, jpegBase64, RECEIPT_PROMPT, RECEIPT_SCHEMA)
-        return Receipt(o.dbl("liters"), o.dbl("amount"), o.dbl("price_per_liter"), o.str("fuel"), o.str("station"))
-    }
-
-    // ---------------------------------------------------------------- maintenance table from the manual
-
-    data class PlanRow(val name: String, val firstKm: Int?, val everyKm: Int?, val everyMonths: Int?)
-
-    private val PLAN_PROMPT = """
-        This photo shows the periodic maintenance table of a motorcycle owner's manual (for example a
-        Zontes 368G). Turn it into a list of maintenance items. For each item:
-        - name: the item in Thai, short (e.g. "น้ำมันเครื่อง", "ไส้กรองน้ำมันเครื่อง", "หัวเทียน").
-          Keep inspect-only items, adding "(ตรวจ)" to their name.
-        - first_km: the first service odometer reading in km if the table has a separate first service, else null.
-        - every_km: the repeat interval in km, else null.
-        - every_months: the repeat interval in months, else null.
-        If the table uses miles, convert to km. Only use what the table shows: if a value is not printed, use null.
-        Never invent items or intervals. If the photo is not a maintenance table, return an empty list.
-    """.trimIndent()
-
-    private val PLAN_SCHEMA: JsonOutputFormat.Schema = objectSchema(
-        mapOf(
-            "items" to mapOf(
-                "type" to "array",
-                "items" to mapOf(
-                    "type" to "object",
-                    "properties" to mapOf(
-                        "name" to mapOf("type" to "string"),
-                        "first_km" to nullable("integer"),
-                        "every_km" to nullable("integer"),
-                        "every_months" to nullable("integer"),
-                    ),
-                    "required" to listOf("name", "first_km", "every_km", "every_months"),
-                    "additionalProperties" to false,
-                ),
-            ),
-        ),
-    )
-
-    fun readPlan(apiKey: String, jpegBase64: String): List<PlanRow> {
-        val arr = ask(apiKey, jpegBase64, PLAN_PROMPT, PLAN_SCHEMA).optJSONArray("items") ?: return emptyList()
-        return (0 until arr.length()).mapNotNull { i ->
-            val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            val name = o.str("name") ?: return@mapNotNull null
-            PlanRow(name, o.int("first_km"), o.int("every_km"), o.int("every_months"))
-                .takeIf { it.everyKm != null || it.everyMonths != null || it.firstKm != null }
+    /** Text lines in the photo, top to bottom. Throws [ReadError]. */
+    fun recognize(ctx: Context, uri: Uri): List<String> {
+        val image = try {
+            InputImage.fromFilePath(ctx, uri)
+        } catch (e: Exception) {
+            throw ReadError(R.string.thdash_err_image, e)
         }
-    }
-
-    // ---------------------------------------------------------------- shared call
-
-    private fun objectSchema(props: Map<String, Any>): JsonOutputFormat.Schema = JsonOutputFormat.Schema.builder()
-        .putAdditionalProperty("type", JsonValue.from("object"))
-        .putAdditionalProperty("properties", JsonValue.from(props))
-        .putAdditionalProperty("required", JsonValue.from(props.keys.toList()))
-        .putAdditionalProperty("additionalProperties", JsonValue.from(false))
-        .build()
-
-    /** One image + instructions → the JSON object matching [schema]. Throws [ReadError]. */
-    private fun ask(apiKey: String, jpegBase64: String, prompt: String, schema: JsonOutputFormat.Schema): JSONObject {
-        val client = AnthropicOkHttpClient.builder()
-            .apiKey(apiKey)
-            .timeout(Duration.ofSeconds(120))
-            .build()
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            val params = MessageCreateParams.builder()
-                .model(MODEL)
-                .maxTokens(16000L)
-                .outputConfig(
-                    OutputConfig.builder()
-                        .effort(OutputConfig.Effort.MEDIUM)
-                        .format(JsonOutputFormat.builder().schema(schema).build())
-                        .build(),
-                )
-                // If a safety classifier declines, the server retries on a fallback model by itself.
-                .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
-                .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
-                .addUserMessageOfContentBlockParams(
-                    listOf(
-                        ContentBlockParam.ofImage(
-                            Base64ImageSource.builder()
-                                .mediaType(Base64ImageSource.MediaType.IMAGE_JPEG)
-                                .data(jpegBase64)
-                                .build(),
-                        ),
-                        ContentBlockParam.ofText(TextBlockParam.builder().text(prompt).build()),
-                    ),
-                )
-                .build()
-            val msg = client.messages().create(params)
-            if (msg.stopReason().orElse(null) == StopReason.REFUSAL) throw ReadError(R.string.thdash_err_refused)
-            val text = msg.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("")
-            return runCatching { JSONObject(text) }.getOrElse { throw ReadError(R.string.thdash_err_parse, it) }
-        } catch (e: ReadError) {
-            throw e
-        } catch (e: UnauthorizedException) {
-            throw ReadError(R.string.thdash_err_key, e)
-        } catch (e: PermissionDeniedException) {
-            throw ReadError(R.string.thdash_err_key, e)
-        } catch (e: RateLimitException) {
-            throw ReadError(R.string.thdash_err_busy, e)
-        } catch (e: AnthropicServiceException) {
-            throw ReadError(R.string.thdash_err_service, e)
-        } catch (e: AnthropicIoException) {
-            throw ReadError(R.string.thdash_err_network, e)
+            val text = Tasks.await(recognizer.process(image), 30, TimeUnit.SECONDS)
+            return text.textBlocks
+                .sortedWith(compareBy({ it.boundingBox?.top ?: 0 }, { it.boundingBox?.left ?: 0 }))
+                .flatMap { b -> b.lines.map { it.text } }
+        } catch (e: Exception) {
+            throw ReadError(R.string.thdash_err_ocr, e)
         } finally {
-            client.close()
+            recognizer.close()
         }
+    }
+
+    fun read(ctx: Context, uri: Uri): Reading {
+        val lines = recognize(ctx, uri)
+        LogBus.log("[DASH-OCR] ${lines.size} lines")
+        return DashOcr.parseDash(lines, System.currentTimeMillis())
+    }
+
+    fun readReceipt(ctx: Context, uri: Uri): Receipt {
+        val lines = recognize(ctx, uri)
+        LogBus.log("[RECEIPT-OCR] ${lines.size} lines")
+        return DashOcr.parseReceipt(lines)
     }
 
     // ---------------------------------------------------------------- json
@@ -324,5 +123,112 @@ object DashReader {
         put("tyre_unit", r.tyreUnit ?: JSONObject.NULL)
         put("notes", r.notes)
         put("app_km", r.appKm ?: JSONObject.NULL)
+    }
+}
+
+/** Turns recognised text lines into dash / receipt values. Pure: see DashOcrTest. */
+object DashOcr {
+    private val THOUSANDS = Regex("""\d{1,3}(?:,\d{3})+(?:\.\d+)?""")
+    private val NUM = Regex("""\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?""")
+
+    /** Numbers in a line, as written ("12,345" → 12345.0, "2,5" → 2.5). Skips clock times like 10:45. */
+    internal fun numbers(line: String): List<Double> {
+        val clean = line.replace(Regex("""\d{1,2}:\d{2}"""), " ")
+        return NUM.findAll(clean).mapNotNull { m ->
+            val t = m.value
+            val v = when {
+                THOUSANDS.matches(t) -> t.replace(",", "")
+                t.count { it == ',' } == 1 && !t.contains('.') -> t.replace(',', '.')
+                else -> t
+            }
+            v.toDoubleOrNull()
+        }.toList()
+    }
+
+    private fun after(lines: List<String>, i: Int): List<Double> =
+        numbers(lines[i]).ifEmpty { lines.getOrNull(i + 1)?.let { numbers(it) }.orEmpty() }
+
+    private fun firstWith(lines: List<String>, vararg keys: String): Int =
+        lines.indexOfFirst { l -> val u = l.uppercase(); keys.any { u.contains(it) } }
+
+    fun parseDash(lines: List<String>, now: Long): DashReader.Reading {
+        val up = lines.map { it.uppercase() }
+        val miles = up.any { Regex("""\bMI(LES)?\b""").containsMatchIn(it) } && up.none { it.contains("KM") }
+        fun km(v: Double?) = v?.let { if (miles) it * 1.609344 else it }
+
+        // Odometer: the ODO label, else the biggest whole number shown with km.
+        var odo = firstWith(lines, "ODO").takeIf { it >= 0 }?.let { i -> after(lines, i).firstOrNull { it >= 1 } }
+        if (odo == null) {
+            odo = lines.indices.filter { up[it].contains("KM") && !up[it].contains("/H") && !up[it].contains("TRIP") }
+                .flatMap { numbers(lines[it]) }
+                .filter { it >= 100 && it == Math.floor(it) }
+                .maxOrNull()
+        }
+        val trip = firstWith(lines, "TRIP").takeIf { it >= 0 }?.let { i -> after(lines, i).firstOrNull() }
+        val range = firstWith(lines, "RANGE", "DTE").takeIf { it >= 0 }?.let { i -> after(lines, i).firstOrNull() }
+        val fuel = lines.indices.filter { up[it].contains("FUEL") || up[it].contains("%") }
+            .firstNotNullOfOrNull { i -> Regex("""(\d{1,3})\s*%""").find(lines[i])?.groupValues?.get(1)?.toDoubleOrNull() }
+            ?.takeIf { it in 0.0..100.0 }
+
+        // Tyre pressures: numbers with psi / bar / kPa, in reading order (front first).
+        val tyreRx = Regex("""(\d{1,3}(?:[.,]\d)?)\s*(PSI|BAR|KPA)""")
+        val tyres = up.flatMap { l -> tyreRx.findAll(l).map { (it.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0) to it.groupValues[2] }.toList() }
+        val unit = tyres.firstOrNull()?.second?.let { if (it == "KPA") "kPa" else it.lowercase() }
+
+        return DashReader.Reading(
+            at = now,
+            odometerKm = km(odo),
+            tripKm = km(trip),
+            fuelBars = null,
+            fuelBarsTotal = null,
+            fuelPercent = fuel,
+            rangeKm = km(range),
+            tyreFront = tyres.getOrNull(0)?.first,
+            tyreRear = tyres.getOrNull(1)?.first,
+            tyreUnit = unit,
+            notes = "",
+        )
+    }
+
+    private val BRANDS = listOf("PTT", "BANGCHAK", "SHELL", "CALTEX", "ESSO", "SUSCO", "PURE", "PT ", "BCP")
+    private val FUEL_RX = Regex("""GASOHOL|BENZIN|DIESEL|PREMIUM|SUPER POWER|\bE(10|20|85)\b|\bB(7|10|20)\b|\b(91|95|98)\b""")
+    private val NOT_FUEL = listOf("PRICE", "TOTAL", "AMOUNT", "AMT", "CASH", "THB", "BAHT", "VAT", "TAX", "LITR", "LTR", "VOL")
+
+    fun parseReceipt(lines: List<String>): DashReader.Receipt {
+        val up = lines.map { it.uppercase() }
+        val priceKeys = listOf("PRICE", "UNIT", "/L", "@", "PER L")
+        fun keyed(keys: List<String>, except: List<String> = emptyList(), ok: (Double) -> Boolean): Double? =
+            lines.indices.filter { i -> keys.any { up[i].contains(it) } && except.none { up[i].contains(it) } }
+                .firstNotNullOfOrNull { i -> after(lines, i).firstOrNull(ok) }
+
+        var liters = keyed(listOf("LITRE", "LITER", "LTR", "VOLUME", "QTY", "ลิตร"), except = priceKeys) { it in 0.1..60.0 }
+            ?: up.firstNotNullOfOrNull { l -> Regex("""(\d+[.,]\d+)\s*L\b""").find(l)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() }
+        var price = keyed(priceKeys) { it in 15.0..80.0 }
+        var amount = keyed(listOf("TOTAL", "AMOUNT", "AMT", "NET", "CASH", "THB", "BAHT", "บาท"), except = priceKeys) { it in 1.0..5000.0 }
+
+        // Fill what's missing (or not found by label) from litres × price ≈ amount.
+        if (liters == null || price == null || amount == null) {
+            val all = lines.flatMap { numbers(it) }.distinct()
+            loop@ for (p in all.filter { it in 15.0..80.0 && it != Math.floor(it) }) {
+                for (l in all.filter { it in 0.3..30.0 && it != p }) {
+                    for (a in all.filter { it >= 5 && it != p && it != l }) {
+                        if (kotlin.math.abs(l * p - a) <= a * 0.015) {
+                            liters = liters ?: l; price = price ?: p; amount = amount ?: a
+                            break@loop
+                        }
+                    }
+                }
+            }
+        }
+        if (liters == null && price != null && amount != null && price > 0) liters = amount / price
+        if (amount == null && price != null && liters != null) amount = liters * price
+        if (price == null && liters != null && amount != null && liters > 0) price = amount / liters
+
+        val station = BRANDS.firstOrNull { b -> up.any { it.contains(b) } }?.trim()?.let { if (it == "BCP") "BANGCHAK" else it }
+        val fuel = lines.firstOrNull { l ->
+            val u = l.uppercase()
+            FUEL_RX.containsMatchIn(u) && NOT_FUEL.none { u.contains(it) } && u.any { it.isLetter() }
+        }?.trim()
+        return DashReader.Receipt(liters, amount, price, fuel, station)
     }
 }

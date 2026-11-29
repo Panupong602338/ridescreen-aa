@@ -49,7 +49,7 @@ class MaintenanceActivity : AppCompatActivity() {
     private var pendingPhoto: Uri? = null
 
     /** What the next photo is for: the dash, a fuel receipt, or the manual's maintenance table. */
-    private enum class PhotoMode { DASH, RECEIPT, PLAN }
+    private enum class PhotoMode { DASH, RECEIPT }
     private var photoMode = PhotoMode.DASH
 
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -64,7 +64,7 @@ class MaintenanceActivity : AppCompatActivity() {
 
     private fun photo(mode: PhotoMode, camera: Boolean) {
         photoMode = mode
-        withApiKey { if (camera) startCamera() else pickPhoto.launch("image/*") }
+        if (camera) startCamera() else pickPhoto.launch("image/*")
     }
 
     /** Camera or gallery for [mode]. */
@@ -219,7 +219,6 @@ class MaintenanceActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { _, on -> FuelAlerts.setPhotoNudge(this@MaintenanceActivity, on) }
                 layoutParams = lp().apply { topMargin = dp(6) }
             })
-            c.addView(button(getString(R.string.thdash_api_key)) { askApiKey(null) })
         }
     }
 
@@ -248,7 +247,6 @@ class MaintenanceActivity : AppCompatActivity() {
         body.addView(section("🗂️  " + getString(R.string.thplan_manage)))
         card { c ->
             c.addView(button(getString(R.string.maint_add_task)) { editTask(null, book) })
-            c.addView(button(getString(R.string.thplan_import), filled = true) { askPhotoSource(PhotoMode.PLAN) })
         }
         history(book, fuel = false)
     }
@@ -532,35 +530,6 @@ class MaintenanceActivity : AppCompatActivity() {
         }
     }
 
-    /** Rows read from the manual's table → confirm → they replace the plan (the rider's own tasks stay). */
-    private fun showPlan(rows: List<DashReader.PlanRow>) {
-        if (rows.isEmpty()) {
-            MaterialAlertDialogBuilder(this).setTitle(R.string.thplan_import).setMessage(R.string.thplan_empty)
-                .setPositiveButton(android.R.string.ok, null).show()
-            return
-        }
-        val lines = rows.joinToString("\n") { r ->
-            val parts = listOfNotNull(
-                r.firstKm?.let { getString(R.string.maint_first_at, Maintenance.fmtKm(it.toDouble())) },
-                r.everyKm?.let { getString(R.string.maint_every_km, Maintenance.fmtKm(it.toDouble())) },
-                r.everyMonths?.let { getString(R.string.maint_every_months, it) },
-            )
-            "• ${r.name}: ${parts.joinToString(" · ")}"
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.thplan_confirm_title)
-            .setMessage(getString(R.string.thplan_confirm_msg) + "\n\n" + lines)
-            .setPositiveButton(R.string.maint_plan_apply) { _, _ ->
-                val plan = rows.mapIndexed { i, r ->
-                    Maintenance.Task("manual_$i", r.name, r.everyKm, r.everyMonths, null, null, firstKm = r.firstKm)
-                }
-                Maintenance.applyPlan(this, plan)
-                render()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
     /** Edit (or, with [t] null, create) a task: name, intervals, and when it was last done. */
     private fun editTask(t: Maintenance.Task?, book: Maintenance.Book) {
         val name = EditText(this).apply { setText(t?.name.orEmpty()); hint = getString(R.string.maint_task_name) }
@@ -651,28 +620,6 @@ class MaintenanceActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- dash reader
 
-    private fun withApiKey(then: () -> Unit) {
-        if (DashReader.apiKey(this) != null) then() else askApiKey(then)
-    }
-
-    private fun askApiKey(then: (() -> Unit)?) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "sk-ant-…"
-            setText(DashReader.apiKey(this@MaintenanceActivity).orEmpty())
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.thdash_api_key)
-            .setMessage(R.string.thdash_api_key_msg)
-            .setView(padded(input))
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                DashReader.setApiKey(this, input.text.toString())
-                if (DashReader.apiKey(this) != null) then?.invoke()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
     private fun startCamera() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             launchCamera()
@@ -694,25 +641,22 @@ class MaintenanceActivity : AppCompatActivity() {
     }
 
     private fun handlePhoto(uri: Uri) {
-        val key = DashReader.apiKey(this) ?: return askApiKey { handlePhoto(uri) }
+
         val mode = photoMode
         val bikeKey = Maintenance.load(this).bikeKey
         val progress = MaterialAlertDialogBuilder(this)
             .setTitle(when (mode) {
                 PhotoMode.DASH -> R.string.thdash_reading
                 PhotoMode.RECEIPT -> R.string.threceipt_reading
-                PhotoMode.PLAN -> R.string.thplan_reading
             })
             .setView(padded(LinearProgressIndicator(this).apply { isIndeterminate = true }))
             .setCancelable(false)
             .show()
         thread(name = "dash-reader", isDaemon = true) {
             val result: Result<Any> = runCatching {
-                val img = DashReader.encodeImage(this, uri)
                 when (mode) {
-                    PhotoMode.DASH -> DashReader.read(key, img)
-                    PhotoMode.RECEIPT -> DashReader.readReceipt(key, img)
-                    PhotoMode.PLAN -> DashReader.readPlan(key, img)
+                    PhotoMode.DASH -> DashReader.read(this, uri)
+                    PhotoMode.RECEIPT -> DashReader.readReceipt(this, uri)
                 }
             }
             runOnUiThread {
@@ -728,10 +672,9 @@ class MaintenanceActivity : AppCompatActivity() {
                             render()
                         }
                         is DashReader.Receipt -> askRefuel(r)
-                        is List<*> -> showPlan(r.filterIsInstance<DashReader.PlanRow>())
                     }
                 }.onFailure { e ->
-                    val res = (e as? DashReader.ReadError)?.messageRes ?: R.string.thdash_err_service
+                    val res = (e as? DashReader.ReadError)?.messageRes ?: R.string.thdash_err_ocr
                     MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.thdash_title)
                         .setMessage(getString(res))

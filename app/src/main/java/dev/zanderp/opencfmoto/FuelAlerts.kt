@@ -73,7 +73,6 @@ object FuelAlerts {
 
     private fun maybeNudgePhoto(app: Context, tripKm: Double) {
         if (!photoNudgeOn(app) || tripKm < PHOTO_MIN_TRIP_KM) return
-        if (DashReader.apiKey(app) == null) return
         val book = Maintenance.load(app)
         val now = System.currentTimeMillis()
         val lastRead = DashReader.lastReading(app, book.bikeKey)?.at ?: 0L

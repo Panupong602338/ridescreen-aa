@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="thdash_title">อ่านค่าจากหน้าจอรถ (AI)</string>
-    <string name="thdash_hint">ถ่ายรูปหน้าจอ TFT ให้ AI อ่านเลขไมล์จริง ระดับน้ำมัน และลมยาง ต้องมี Anthropic API key และใช้เน็ตมือถือ</string>
+    <string name="thdash_hint">ถ่ายรูปหน้าจอ TFT ให้มือถืออ่านตัวเลขบนจอ เช่น เลขไมล์ ทริป ระยะที่วิ่งได้ น้ำมันเป็น % และลมยาง ฟรีและใช้ได้แม้ไม่มีเน็ต ขีดน้ำมันแบบกราฟอ่านไม่ได้ อ่านได้เฉพาะตัวเลข</string>
     <string name="thdash_take_photo">📷 ถ่ายรูป</string>
     <string name="thdash_pick_photo">🖼️ เลือกรูป</string>
-    <string name="thdash_api_key">Anthropic API key</string>
-    <string name="thdash_api_key_msg">สร้าง key ได้ที่ console.anthropic.com → API Keys เก็บไว้ในมือถือเครื่องนี้เท่านั้น ค่าใช้จ่ายประมาณ 1–2 เซนต์ดอลลาร์ต่อรูป</string>
     <string name="thdash_reading">กำลังอ่านหน้าจอ…</string>
     <string name="thdash_result_title">ค่าที่อ่านได้จากหน้าจอ</string>
     <string name="thdash_last_at">อ่านล่าสุด: %1$s</string>
@@ -20,12 +18,6 @@
     <string name="thdash_close">ปิด</string>
     <string name="thdash_camera_denied">ต้องอนุญาตกล้องก่อนจึงจะถ่ายรูปได้</string>
     <string name="thdash_err_image">เปิดรูปนี้ไม่ได้</string>
-    <string name="thdash_err_key">API key ใช้ไม่ได้ ตรวจที่ปุ่ม Anthropic API key</string>
-    <string name="thdash_err_busy">บริการ AI ไม่ว่าง ลองใหม่อีกสักครู่</string>
-    <string name="thdash_err_service">บริการ AI ขัดข้อง ลองใหม่ภายหลัง</string>
-    <string name="thdash_err_network">เชื่อมต่อบริการ AI ไม่ได้ ตรวจเน็ตมือถือ</string>
-    <string name="thdash_err_parse">อ่านคำตอบไม่ได้ ลองรูปอื่น</string>
-    <string name="thdash_err_refused">AI ปฏิเสธรูปนี้ ลองรูปอื่น</string>
     <string name="thfuel_osm_subtitle">ปั๊มในระยะ %1$d km จาก OpenStreetMap · ไม่มีราคา · แตะเพื่อนำทาง</string>
     <string name="thfuel_osm_none">ไม่พบปั๊มน้ำมันใกล้ๆ ใน OpenStreetMap</string>
     <string name="thtank_settings">⛽ ตั้งค่าถังน้ำมัน</string>
@@ -49,11 +41,6 @@
     <string name="thalert_photo_title">📷 ถ่ายรูปหน้าจอรถไหม</string>
     <string name="thalert_photo_text">ถ่ายรูปเดียว เลขไมล์และน้ำมันในแอพจะตรงขึ้น</string>
     <string name="thalert_photo_switch">เตือนให้ถ่ายรูปหน้าจอหลังขี่</string>
-    <string name="thplan_import">📖 นำเข้าแผนจากรูปคู่มือ (AI)</string>
-    <string name="thplan_reading">กำลังอ่านตารางเช็กระยะ…</string>
-    <string name="thplan_empty">ไม่พบตารางเช็กระยะในรูปนี้ ถ่ายให้เห็นทั้งตาราง ตรงและชัด</string>
-    <string name="thplan_confirm_title">แผนจากคู่มือรถ</string>
-    <string name="thplan_confirm_msg">ตรวจรายการเทียบกับคู่มือก่อนกดใช้ แผนนี้จะแทนแผนเดิม ส่วนรายการที่เพิ่มเองยังอยู่</string>
     <string name="threceipt_button">🧾 ใบเสร็จ</string>
     <string name="threceipt_reading">กำลังอ่านใบเสร็จ…</string>
     <string name="thprice_loading">กำลังโหลดราคา %1$s วันนี้…</string>
@@ -76,4 +63,5 @@
     <string name="thlevel_ok">ปกติ</string>
     <string name="thlevel_unknown">ยังไม่ตั้ง</string>
     <string name="thtl_how">วิธีทำงาน: หน้านี้ไม่ได้ดูสถานะไฟจราจรสด แอพจะอ่านทริปที่บันทึกไว้ เทียบกับตำแหน่งไฟจราจรใน OpenStreetMap แล้วบอกว่าคุณมักติดไฟแดงตรงไหน รอนานเท่าไร และเส้นทางไหนเร็วกว่า ขี่โดยเปิดบันทึกทริปไว้สักหลายครั้ง แล้วกลับมาเปิดหน้านี้อีกครั้ง</string>
+    <string name="thdash_err_ocr">อ่านตัวเลขในรูปนี้ไม่ได้ ลองถ่ายใกล้ขึ้นและไม่ให้มีแสงสะท้อน</string>
 </resources>

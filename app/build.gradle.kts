@@ -143,8 +143,8 @@ dependencies {
     implementation(libs.play.services.wearable)
     // Compile-time OkHttp for MapLibre cellular pin (MapLibre brings it as runtime only).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // RideScreen AA TH: dash photo reader (Claude vision, DashReader.kt).
-    implementation("com.anthropic:anthropic-java:3.14.0")
+    // RideScreen AA TH: dash / receipt photo reader, on-device and offline (DashReader.kt).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // v2.3 passenger mode: phone-to-phone over Bluetooth (PaxLink).
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     // Donations in the Play build (Google Play Billing; Play requires Billing Library 8+).
