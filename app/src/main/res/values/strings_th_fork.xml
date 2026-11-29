@@ -68,4 +68,24 @@
     <string name="thfuel_open_maps">Search petrol stations in Google Maps</string>
     <string name="thfuel_retry">Try again</string>
     <string name="thcrash_call_1669">📞 Call 1669 (ambulance)</string>
+    <string name="thwidget_label">Fuel in the tank</string>
+    <string name="thwidget_description">Estimated fuel left, from your refuels and rides</string>
+    <string name="thwidget_title">⛽ FUEL</string>
+    <string name="thwidget_need_fill">Log a full tank to start</string>
+    <string name="thtyre_title">Tyre pressure</string>
+    <string name="thtyre_empty">Read from a dash photo, or add it at the pump.</string>
+    <string name="thtyre_now">Front %1$s · Rear %2$s %3$s</string>
+    <string name="thtyre_front_low">front %1$s%% below usual (%2$s)</string>
+    <string name="thtyre_rear_low">rear %1$s%% below usual (%2$s)</string>
+    <string name="thtyre_check">Check for a puncture and pump it up.</string>
+    <string name="thtyre_add">🛞 Add tyre pressure</string>
+    <string name="thtyre_front">Front</string>
+    <string name="thtyre_rear">Rear</string>
+    <string name="thexpiry_on">Expires %1$s</string>
+    <string name="thexpiry_photo">📷 Date from photo</string>
+    <string name="thexpiry_set">📅 Set expiry date</string>
+    <string name="thexpiry_check">Check the expiry date</string>
+    <string name="thexpiry_reading">Reading the date…</string>
+    <string name="thexpiry_not_found">No expiry date found in the photo: pick it yourself.</string>
+    <string name="thexpiry_saved">Due on %1$s</string>
 </resources>

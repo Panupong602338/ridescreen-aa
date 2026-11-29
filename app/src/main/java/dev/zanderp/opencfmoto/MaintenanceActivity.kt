@@ -49,8 +49,13 @@ class MaintenanceActivity : AppCompatActivity() {
     private var pendingPhoto: Uri? = null
 
     /** What the next photo is for: the dash, a fuel receipt, or the manual's maintenance table. */
-    private enum class PhotoMode { DASH, RECEIPT }
+    private enum class PhotoMode { DASH, RECEIPT, EXPIRY }
     private var photoMode = PhotoMode.DASH
+    /** The task (tax / insurance) an EXPIRY photo is for. */
+    private var expiryTaskId: String? = null
+
+    /** Result of reading a tax disc / policy photo. */
+    private class ExpiryRead(val date: java.time.LocalDate?)
 
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = pendingPhoto
@@ -90,7 +95,7 @@ class MaintenanceActivity : AppCompatActivity() {
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
         root.addView(header)
-        tab = savedInstanceState?.getInt("th_tab", TAB_OVERVIEW) ?: TAB_OVERVIEW
+        tab = savedInstanceState?.getInt("th_tab", TAB_OVERVIEW) ?: intent.getIntExtra(EXTRA_TAB, TAB_OVERVIEW)
         tabs = TabLayout(this).apply {
             setBackgroundColor(color(R.color.bg))
             setTabTextColors(color(R.color.text_secondary), color(R.color.brand_gold))
@@ -126,6 +131,7 @@ class MaintenanceActivity : AppCompatActivity() {
         // The camera app can push this screen out of memory: keep what the photo is for.
         savedInstanceState?.let { s ->
             s.getString("th_photo_mode")?.let { m -> runCatching { photoMode = PhotoMode.valueOf(m) } }
+            expiryTaskId = s.getString("th_expiry_task")
             @Suppress("DEPRECATION")
             pendingPhoto = s.getParcelable("th_pending_photo")
         }
@@ -139,6 +145,7 @@ class MaintenanceActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putString("th_photo_mode", photoMode.name)
         outState.putInt("th_tab", tab)
+        expiryTaskId?.let { outState.putString("th_expiry_task", it) }
         pendingPhoto?.let { outState.putParcelable("th_pending_photo", it) }
     }
 
@@ -149,6 +156,7 @@ class MaintenanceActivity : AppCompatActivity() {
 
     private fun render() {
         val book = Maintenance.load(this)
+        FuelWidget.updateAll(this)   // keep the home-screen fuel widget in step with refuels / photos
         header.removeAllViews()
         header.addView(text(getString(R.string.maint_title), 24f, R.color.text_primary, font = R.font.archivo_black))
         BikeMemory.selected(this)?.let { header.addView(text(it.name, 13f, R.color.brand_gold)) }
@@ -220,6 +228,111 @@ class MaintenanceActivity : AppCompatActivity() {
                 layoutParams = lp().apply { topMargin = dp(6) }
             })
         }
+
+        // Tyre pressures over time.
+        tyreCard(book)
+    }
+
+    // ---------------------------------------------------------------- tyres
+
+    private fun tyreCard(book: Maintenance.Book) {
+        val entries = TyreLog.list(this, book.bikeKey)
+        val warn = TyreLog.check(entries)
+        val loc = Locale.getDefault()
+        fun p(v: Double?) = v?.let { String.format(loc, "%.1f", it) } ?: "—"
+        val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        card { c ->
+            c.addView(label("🛞  " + getString(R.string.thtyre_title)))
+            val last = entries.maxByOrNull { it.at }
+            if (last == null) {
+                c.addView(text(getString(R.string.thtyre_empty), 13f, R.color.text_secondary))
+            } else {
+                c.addView(text(getString(R.string.thtyre_now, p(last.front), p(last.rear), last.unit), 20f,
+                    if (warn != null) R.color.status_error else R.color.text_primary, bold = true))
+                c.addView(text(df.format(Date(last.at)), 12f, R.color.text_secondary))
+            }
+            if (warn != null) c.addView(text(tyreWarningText(warn), 13f, R.color.status_error).apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(6)
+            })
+            val history = entries.sortedByDescending { it.at }.drop(1).take(4)
+            if (history.isNotEmpty()) c.addView(text(history.joinToString("\n") {
+                "${df.format(Date(it.at))}  ·  ${p(it.front)} / ${p(it.rear)} ${it.unit}"
+            }, 12f, R.color.text_secondary).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(6) })
+            c.addView(button(getString(R.string.thtyre_add)) { askTyres(book, last?.unit) })
+        }
+    }
+
+    private fun tyreWarningText(w: TyreLog.Warning): String {
+        val loc = Locale.getDefault()
+        val parts = listOfNotNull(
+            w.frontDrop?.let { getString(R.string.thtyre_front_low, String.format(loc, "%.0f", it * 100), String.format(loc, "%.1f", w.frontUsual)) },
+            w.rearDrop?.let { getString(R.string.thtyre_rear_low, String.format(loc, "%.0f", it * 100), String.format(loc, "%.1f", w.rearUsual)) },
+        )
+        return "⚠️ " + parts.joinToString(" · ") + "\n" + getString(R.string.thtyre_check)
+    }
+
+    private fun askTyres(book: Maintenance.Book, lastUnit: String?) {
+        val front = number(null, getString(R.string.thtyre_front), decimal = true)
+        val rear = number(null, getString(R.string.thtyre_rear), decimal = true)
+        val units = arrayOf("psi", "bar", "kPa")
+        var unit = TyreLog.unit(lastUnit)
+        val unitBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = unit
+            setOnClickListener {
+                unit = units[(units.indexOf(unit) + 1) % units.size]
+                text = unit
+            }
+        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(front); addView(rear); addView(unitBtn) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.thtyre_add)
+            .setView(padded(box))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val f = front.text.toString().replace(',', '.').toDoubleOrNull()
+                val r = rear.text.toString().replace(',', '.').toDoubleOrNull()
+                if (f != null || r != null) {
+                    TyreLog.add(this, book.bikeKey, TyreLog.Entry(System.currentTimeMillis(), f, r, unit))
+                    render()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // ---------------------------------------------------------------- tax / insurance expiry
+
+    /** Tax disc and compulsory insurance (and the insurance renewal task) can take a real expiry date. */
+    private fun hasExpiry(t: Maintenance.Task) = t.id == "itv" || t.id == "insurance"
+
+    /** The date a months-based task falls due: last done + its months. */
+    private fun dueDate(t: Maintenance.Task): java.time.LocalDate? {
+        val last = t.lastAt ?: return null
+        val months = t.everyMonths ?: return null
+        return java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate().plusMonths(months.toLong())
+    }
+
+    /** Sets the task so it falls due on [date]: last done = date − its months (12 if none). */
+    private fun setExpiry(t: Maintenance.Task, date: java.time.LocalDate) {
+        val months = t.everyMonths ?: 12
+        val lastAt = date.minusMonths(months.toLong()).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        Maintenance.updateTask(this, t.copy(lastAt = lastAt, everyMonths = months))
+        Toast.makeText(this, getString(R.string.thexpiry_saved,
+            DateFormat.getDateInstance(DateFormat.LONG).format(Date(date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()))),
+            Toast.LENGTH_LONG).show()
+        render()
+    }
+
+    private fun pickExpiry(t: Maintenance.Task, preset: java.time.LocalDate?) {
+        val d = preset ?: dueDate(t) ?: java.time.LocalDate.now().plusYears(1)
+        DatePickerDialog(this, { _, y, m, day -> setExpiry(t, java.time.LocalDate.of(y, m + 1, day)) },
+            d.year, d.monthValue - 1, d.dayOfMonth).apply {
+            setTitle(if (preset != null) R.string.thexpiry_check else R.string.thexpiry_set)
+        }.show()
+    }
+
+    private fun expiryPhoto(t: Maintenance.Task) {
+        expiryTaskId = t.id
+        askPhotoSource(PhotoMode.EXPIRY)
     }
 
     // ---------------------------------------------------------------- tab: tasks
@@ -237,10 +350,19 @@ class MaintenanceActivity : AppCompatActivity() {
                 c.addView(head)
                 c.addView(text(Maintenance.statusText(this, s), 13f, col))
                 if (s.level != Maintenance.Level.UNKNOWN) c.addView(bar(s.fraction * 100.0, col, 6))
+                if (hasExpiry(t)) dueDate(t)?.let { due ->
+                    c.addView(text(getString(R.string.thexpiry_on,
+                        DateFormat.getDateInstance(DateFormat.LONG).format(Date(due.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()))),
+                        14f, R.color.text_primary, bold = true))
+                }
                 c.addView(text(intervalText(t), 12f, R.color.text_secondary))
                 c.addView(row(
                     button(getString(R.string.maint_done), filled = true) { askDone(t, book.odometer) },
                     button(getString(R.string.maint_edit)) { editTask(t, book) },
+                ))
+                if (hasExpiry(t)) c.addView(row(
+                    button(getString(R.string.thexpiry_photo)) { expiryPhoto(t) },
+                    button(getString(R.string.thexpiry_set)) { pickExpiry(t, null) },
                 ))
             }
         }
@@ -648,6 +770,7 @@ class MaintenanceActivity : AppCompatActivity() {
             .setTitle(when (mode) {
                 PhotoMode.DASH -> R.string.thdash_reading
                 PhotoMode.RECEIPT -> R.string.threceipt_reading
+                PhotoMode.EXPIRY -> R.string.thexpiry_reading
             })
             .setView(padded(LinearProgressIndicator(this).apply { isIndeterminate = true }))
             .setCancelable(false)
@@ -657,6 +780,13 @@ class MaintenanceActivity : AppCompatActivity() {
                 when (mode) {
                     PhotoMode.DASH -> DashReader.read(this, uri)
                     PhotoMode.RECEIPT -> DashReader.readReceipt(this, uri)
+                    // Thai documents: OpenThai rows, plus ML Kit lines for numeric dates.
+                    PhotoMode.EXPIRY -> {
+                        val rows = runCatching { ThaiOcr.read(this, uri) }.getOrDefault(emptyList()) +
+                            runCatching { DashReader.recognize(this, uri) }.getOrDefault(emptyList())
+                        LogBus.log("[EXPIRY] ${rows.size} rows")
+                        ExpiryRead(ThaiDates.expiry(rows))
+                    }
                 }
             }
             runOnUiThread {
@@ -668,10 +798,20 @@ class MaintenanceActivity : AppCompatActivity() {
                     when (r) {
                         is DashReader.Reading -> {
                             DashReader.saveReading(this, bikeKey, r.copy(appKm = Maintenance.load(this).appKm))
+                            if (r.tyreFront != null || r.tyreRear != null) {
+                                TyreLog.add(this, bikeKey, TyreLog.Entry(r.at, r.tyreFront, r.tyreRear, TyreLog.unit(r.tyreUnit)))
+                            }
                             showReading(r)
                             render()
                         }
                         is DashReader.Receipt -> askRefuel(r)
+                        is ExpiryRead -> {
+                            val t = Maintenance.load(this).tasks.firstOrNull { it.id == expiryTaskId }
+                            if (t != null) {
+                                if (r.date == null) Toast.makeText(this, R.string.thexpiry_not_found, Toast.LENGTH_LONG).show()
+                                pickExpiry(t, r.date)
+                            }
+                        }
                     }
                 }.onFailure { e ->
                     val res = (e as? DashReader.ReadError)?.messageRes ?: R.string.thdash_err_ocr
@@ -712,6 +852,14 @@ class MaintenanceActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text(readingSummary(r), 14f, R.color.text_primary))
+            // Tyre pressure noticeably below the usual: say so right away.
+            if (r.tyreFront != null || r.tyreRear != null) {
+                TyreLog.check(TyreLog.list(this@MaintenanceActivity, Maintenance.load(this@MaintenanceActivity).bikeKey))?.let { w ->
+                    addView(text(tyreWarningText(w), 13f, R.color.status_error).apply {
+                        (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
+                    })
+                }
+            }
             if (r.odometerKm != null) {
                 addView(text(getString(R.string.thdash_confirm_odo), 12f, R.color.text_secondary).apply {
                     (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
@@ -798,7 +946,9 @@ class MaintenanceActivity : AppCompatActivity() {
     companion object {
         private const val TAB_OVERVIEW = 0
         private const val TAB_TASKS = 1
-        private const val TAB_FUEL = 2
+        const val TAB_FUEL = 2
+        /** Which tab to open (the fuel widget opens the Fuel tab). */
+        const val EXTRA_TAB = "th_tab"
         const val EXTRA_ACTION = "th_action"
         const val ACTION_DASH_PHOTO = "dash_photo"
         fun start(ctx: Context) = ctx.startActivity(Intent(ctx, MaintenanceActivity::class.java))

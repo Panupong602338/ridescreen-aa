@@ -35,6 +35,7 @@ object FuelAlerts {
         val app = ctx.applicationContext
         checkLowFuel(app)
         maybeNudgePhoto(app, trip.distanceKm)
+        FuelWidget.updateAll(app)
     }
 
     /** Also called when connecting to the bike. */

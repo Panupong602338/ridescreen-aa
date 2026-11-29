@@ -67,4 +67,24 @@
     <string name="thfuel_open_maps">ค้นหาปั๊มใน Google Maps</string>
     <string name="thfuel_retry">ลองใหม่</string>
     <string name="thcrash_call_1669">📞 โทร 1669 เรียกรถพยาบาล</string>
+    <string name="thwidget_label">น้ำมันในถัง</string>
+    <string name="thwidget_description">น้ำมันที่เหลือโดยประมาณ จากการเติมและทริปที่บันทึก</string>
+    <string name="thwidget_title">⛽ น้ำมัน</string>
+    <string name="thwidget_need_fill">บันทึกการเติมเต็มถังเพื่อเริ่ม</string>
+    <string name="thtyre_title">ลมยาง</string>
+    <string name="thtyre_empty">อ่านจากรูปหน้าจอรถ หรือกรอกเองตอนเติมลมที่ปั๊ม</string>
+    <string name="thtyre_now">หน้า %1$s · หลัง %2$s %3$s</string>
+    <string name="thtyre_front_low">ยางหน้าลดลง %1$s%% จากปกติ (%2$s)</string>
+    <string name="thtyre_rear_low">ยางหลังลดลง %1$s%% จากปกติ (%2$s)</string>
+    <string name="thtyre_check">ตรวจดูว่ายางรั่วไหม แล้วเติมลมให้ได้ตามปกติ</string>
+    <string name="thtyre_add">🛞 บันทึกลมยาง</string>
+    <string name="thtyre_front">ยางหน้า</string>
+    <string name="thtyre_rear">ยางหลัง</string>
+    <string name="thexpiry_on">หมดอายุ %1$s</string>
+    <string name="thexpiry_photo">📷 อ่านวันจากรูป</string>
+    <string name="thexpiry_set">📅 ตั้งวันหมดอายุ</string>
+    <string name="thexpiry_check">ตรวจวันหมดอายุ</string>
+    <string name="thexpiry_reading">กำลังอ่านวันที่…</string>
+    <string name="thexpiry_not_found">ไม่พบวันหมดอายุในรูป เลือกวันเองได้เลย</string>
+    <string name="thexpiry_saved">ครบกำหนดวันที่ %1$s</string>
 </resources>
