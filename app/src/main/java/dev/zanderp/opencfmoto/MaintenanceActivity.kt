@@ -44,14 +44,32 @@ class MaintenanceActivity : AppCompatActivity() {
     // ---- Dash photo reader (RideScreen AA TH): camera or gallery → Claude reads the TFT.
     private var pendingPhoto: Uri? = null
 
+    /** What the next photo is for: the dash, a fuel receipt, or the manual's maintenance table. */
+    private enum class PhotoMode { DASH, RECEIPT, PLAN }
+    private var photoMode = PhotoMode.DASH
+
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = pendingPhoto
         pendingPhoto = null
-        if (ok && uri != null) readDash(uri)
+        if (ok && uri != null) handlePhoto(uri)
     }
 
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) readDash(uri)
+        if (uri != null) handlePhoto(uri)
+    }
+
+    private fun photo(mode: PhotoMode, camera: Boolean) {
+        photoMode = mode
+        withApiKey { if (camera) startCamera() else pickPhoto.launch("image/*") }
+    }
+
+    /** Camera or gallery for [mode]. */
+    private fun askPhotoSource(mode: PhotoMode) {
+        MaterialAlertDialogBuilder(this)
+            .setItems(arrayOf(getString(R.string.thdash_take_photo), getString(R.string.thdash_pick_photo))) { _, which ->
+                photo(mode, camera = which == 0)
+            }
+            .show()
     }
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -73,6 +91,22 @@ class MaintenanceActivity : AppCompatActivity() {
             v.setPadding(b.left, b.top, b.right, b.bottom)
             insets
         }
+        // The camera app can push this screen out of memory: keep what the photo is for.
+        savedInstanceState?.let { s ->
+            s.getString("th_photo_mode")?.let { m -> runCatching { photoMode = PhotoMode.valueOf(m) } }
+            @Suppress("DEPRECATION")
+            pendingPhoto = s.getParcelable("th_pending_photo")
+        }
+        // From the "take a dash photo" notification.
+        if (savedInstanceState == null && intent?.getStringExtra(EXTRA_ACTION) == ACTION_DASH_PHOTO) {
+            photo(PhotoMode.DASH, camera = true)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("th_photo_mode", photoMode.name)
+        pendingPhoto?.let { outState.putParcelable("th_pending_photo", it) }
     }
 
     override fun onResume() {
@@ -111,9 +145,16 @@ class MaintenanceActivity : AppCompatActivity() {
                 c.addView(text(getString(R.string.thdash_hint), 12f, R.color.text_secondary))
             }
             c.addView(row(
-                button(getString(R.string.thdash_take_photo), filled = true) { withApiKey { startCamera() } },
-                button(getString(R.string.thdash_pick_photo)) { withApiKey { pickPhoto.launch("image/*") } },
+                button(getString(R.string.thdash_take_photo), filled = true) { photo(PhotoMode.DASH, camera = true) },
+                button(getString(R.string.thdash_pick_photo)) { photo(PhotoMode.DASH, camera = false) },
             ))
+            c.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+                text = getString(R.string.thalert_photo_switch)
+                isChecked = FuelAlerts.photoNudgeOn(this@MaintenanceActivity)
+                setTextColor(color(R.color.text_secondary))
+                setOnCheckedChangeListener { _, on -> FuelAlerts.setPhotoNudge(this@MaintenanceActivity, on) }
+                layoutParams = lp().apply { topMargin = dp(6) }
+            })
             c.addView(button(getString(R.string.thdash_api_key)) { askApiKey(null) })
         }
 
@@ -147,6 +188,7 @@ class MaintenanceActivity : AppCompatActivity() {
             }
         }
         body.addView(button(getString(R.string.maint_add_task)) { editTask(null, book) })
+        body.addView(button(getString(R.string.thplan_import)) { askPhotoSource(PhotoMode.PLAN) })
         body.addView(button(getString(R.string.maint_plan_125)) { askPlan125() })
 
         // Fuel.
@@ -167,7 +209,16 @@ class MaintenanceActivity : AppCompatActivity() {
                 14f, R.color.text_primary,
             ))
             c.addView(text(getString(R.string.maint_fuel_hint), 12f, R.color.text_secondary))
-            c.addView(button(getString(R.string.maint_refuel), filled = true) { askRefuel() })
+            // Today's Thai price for the chosen product (filled in off the main thread).
+            val priceLine = text(getString(R.string.thprice_loading, ThaiFuelPrice.kind(this)), 12f, R.color.text_secondary)
+            c.addView(priceLine)
+            loadPrice { p -> priceLine.text = p?.let { getString(R.string.thprice_today, it.name, String.format(Locale.getDefault(), "%.2f", it.today)) }
+                ?: getString(R.string.thprice_unavailable) }
+            c.addView(row(
+                button(getString(R.string.maint_refuel), filled = true) { askRefuel(null) },
+                button(getString(R.string.threceipt_button)) { askPhotoSource(PhotoMode.RECEIPT) },
+            ))
+            c.addView(button(getString(R.string.thprice_kind)) { askFuelKind() })
         }
 
         // History.
@@ -242,22 +293,109 @@ class MaintenanceActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun askRefuel() {
-        val liters = number(null, getString(R.string.maint_liters), decimal = true)
-        val euros = number(null, getString(R.string.maint_euros), decimal = true)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(liters); addView(euros) }
+    /**
+     * Refuel dialog, optionally pre-filled from a receipt photo. With today's Thai price known, either
+     * field fills the other: "เติม 100 บาท" → litres, or litres → baht.
+     */
+    private fun askRefuel(receipt: DashReader.Receipt?) {
+        val loc = Locale.ROOT
+        val liters = number(receipt?.liters?.let { String.format(loc, "%.2f", it) }, getString(R.string.maint_liters), decimal = true)
+        val euros = number(receipt?.amount?.let { String.format(loc, "%.2f", it) }, getString(R.string.maint_euros), decimal = true)
+        val hint = text("", 12f, R.color.text_secondary)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(liters); addView(euros); addView(hint) }
+        // Unit price: the receipt's own, else today's reference price.
+        var unit: Double? = receipt?.pricePerLiter
+        if (receipt != null) {
+            hint.text = listOfNotNull(receipt.station, receipt.fuel,
+                receipt.pricePerLiter?.let { String.format(Locale.getDefault(), "%.2f %s/L", it, Money.symbol()) }).joinToString(" · ")
+        }
+        if (unit == null) loadPrice { p ->
+            if (p != null) {
+                unit = p.today
+                hint.text = getString(R.string.thprice_today, p.name, String.format(Locale.getDefault(), "%.2f", p.today)) +
+                    "\n" + getString(R.string.thprice_autofill)
+            }
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.maint_refuel)
             .setMessage(R.string.maint_refuel_dialog)
             .setView(padded(box))
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                val l = liters.text.toString().replace(',', '.').toDoubleOrNull()
+                var l = liters.text.toString().replace(',', '.').toDoubleOrNull()
+                var amount = euros.text.toString().replace(',', '.').toDoubleOrNull()
+                val u = unit
+                if (u != null && u > 0) {
+                    if ((l == null || l <= 0) && amount != null && amount > 0) l = amount / u
+                    else if (amount == null && l != null && l > 0) amount = l * u
+                }
                 if (l == null || l <= 0) {
                     Toast.makeText(this, R.string.maint_liters_needed, Toast.LENGTH_SHORT).show()
                 } else {
-                    Maintenance.addRefuel(this, l, euros.text.toString().replace(',', '.').toDoubleOrNull())
+                    Maintenance.addRefuel(this, l, amount)
                     render()
                 }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Today's price for the chosen product, delivered on the main thread (null when unavailable). */
+    private fun loadPrice(onPrice: (ThaiFuelPrice.Price?) -> Unit) {
+        thread(name = "th-fuel-price", isDaemon = true) {
+            val p = runCatching { ThaiFuelPrice.board(this)?.let { ThaiFuelPrice.priceFor(it, ThaiFuelPrice.kind(this)) } }.getOrNull()
+            runOnUiThread { if (!isFinishing && !isDestroyed) onPrice(p) }
+        }
+    }
+
+    private fun askFuelKind() {
+        thread(name = "th-fuel-kinds", isDaemon = true) {
+            val board = runCatching { ThaiFuelPrice.board(this) }.getOrNull()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val prices = board?.prices.orEmpty()
+                if (prices.isEmpty()) {
+                    Toast.makeText(this, R.string.thprice_unavailable, Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                val current = ThaiFuelPrice.priceFor(board!!, ThaiFuelPrice.kind(this))
+                val labels = prices.map { String.format(Locale.getDefault(), "%s · %.2f %s", it.name, it.today, Money.symbol()) }.toTypedArray()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.thprice_kind)
+                    .setSingleChoiceItems(labels, prices.indexOf(current)) { d, which ->
+                        ThaiFuelPrice.setKind(this, prices[which].name)
+                        d.dismiss()
+                        render()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    /** Rows read from the manual's table → confirm → they replace the plan (the rider's own tasks stay). */
+    private fun showPlan(rows: List<DashReader.PlanRow>) {
+        if (rows.isEmpty()) {
+            MaterialAlertDialogBuilder(this).setTitle(R.string.thplan_import).setMessage(R.string.thplan_empty)
+                .setPositiveButton(android.R.string.ok, null).show()
+            return
+        }
+        val lines = rows.joinToString("\n") { r ->
+            val parts = listOfNotNull(
+                r.firstKm?.let { getString(R.string.maint_first_at, Maintenance.fmtKm(it.toDouble())) },
+                r.everyKm?.let { getString(R.string.maint_every_km, Maintenance.fmtKm(it.toDouble())) },
+                r.everyMonths?.let { getString(R.string.maint_every_months, it) },
+            )
+            "• ${r.name}: ${parts.joinToString(" · ")}"
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.thplan_confirm_title)
+            .setMessage(getString(R.string.thplan_confirm_msg) + "\n\n" + lines)
+            .setPositiveButton(R.string.maint_plan_apply) { _, _ ->
+                val plan = rows.mapIndexed { i, r ->
+                    Maintenance.Task("manual_$i", r.name, r.everyKm, r.everyMonths, null, null, firstKm = r.firstKm)
+                }
+                Maintenance.applyPlan(this, plan)
+                render()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -395,25 +533,43 @@ class MaintenanceActivity : AppCompatActivity() {
         }
     }
 
-    private fun readDash(uri: Uri) {
-        val key = DashReader.apiKey(this) ?: return askApiKey { readDash(uri) }
+    private fun handlePhoto(uri: Uri) {
+        val key = DashReader.apiKey(this) ?: return askApiKey { handlePhoto(uri) }
+        val mode = photoMode
         val bikeKey = Maintenance.load(this).bikeKey
         val progress = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.thdash_reading)
+            .setTitle(when (mode) {
+                PhotoMode.DASH -> R.string.thdash_reading
+                PhotoMode.RECEIPT -> R.string.threceipt_reading
+                PhotoMode.PLAN -> R.string.thplan_reading
+            })
             .setView(padded(LinearProgressIndicator(this).apply { isIndeterminate = true }))
             .setCancelable(false)
             .show()
         thread(name = "dash-reader", isDaemon = true) {
-            val result = runCatching { DashReader.read(key, DashReader.encodeImage(this, uri)) }
+            val result: Result<Any> = runCatching {
+                val img = DashReader.encodeImage(this, uri)
+                when (mode) {
+                    PhotoMode.DASH -> DashReader.read(key, img)
+                    PhotoMode.RECEIPT -> DashReader.readReceipt(key, img)
+                    PhotoMode.PLAN -> DashReader.readPlan(key, img)
+                }
+            }
             runOnUiThread {
                 progress.dismiss()
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { r ->
-                    DashReader.saveReading(this, bikeKey, r.copy(appKm = Maintenance.load(this).appKm))
                     // Photos taken here are only needed for the request.
                     File(cacheDir, "dash").listFiles()?.forEach { it.delete() }
-                    showReading(r)
-                    render()
+                    when (r) {
+                        is DashReader.Reading -> {
+                            DashReader.saveReading(this, bikeKey, r.copy(appKm = Maintenance.load(this).appKm))
+                            showReading(r)
+                            render()
+                        }
+                        is DashReader.Receipt -> askRefuel(r)
+                        is List<*> -> showPlan(r.filterIsInstance<DashReader.PlanRow>())
+                    }
                 }.onFailure { e ->
                     val res = (e as? DashReader.ReadError)?.messageRes ?: R.string.thdash_err_service
                     MaterialAlertDialogBuilder(this)
@@ -537,6 +693,8 @@ class MaintenanceActivity : AppCompatActivity() {
     private fun color(id: Int) = ContextCompat.getColor(this, id)
 
     companion object {
+        const val EXTRA_ACTION = "th_action"
+        const val ACTION_DASH_PHOTO = "dash_photo"
         fun start(ctx: Context) = ctx.startActivity(Intent(ctx, MaintenanceActivity::class.java))
     }
 }

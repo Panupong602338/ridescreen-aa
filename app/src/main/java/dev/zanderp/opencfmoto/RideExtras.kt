@@ -41,6 +41,7 @@ object RideExtras {
         try { PaxLink.onSession(app, active) } catch (_: Exception) {}
         if (active) {
             try { Maintenance.checkDue(app) } catch (_: Exception) {}
+            try { FuelAlerts.checkLowFuel(app) } catch (_: Exception) {}
             Parking.clear(app)
             if (rain(app)) RainCheck.runSoon(app)
         } else if (parking(app)) {

@@ -219,6 +219,7 @@ class TripRecorder(private val appContext: Context) : LocationListener {
             try { Records.onTripSaved(appContext, trip) } catch (_: Exception) {}
             try { Trophies.onTripSaved(appContext) } catch (_: Exception) {}
             try { Maintenance.onTripSaved(appContext, trip) } catch (_: Exception) {}
+            try { FuelAlerts.onTripSaved(appContext, trip) } catch (_: Exception) {}
             try { ParkingWidget.updateAll(appContext) } catch (_: Exception) {}
             main.post { try { cb?.invoke(trip) } catch (_: Exception) {} }
         }, "trip-save").start()
@@ -254,6 +255,7 @@ class TripRecorder(private val appContext: Context) : LocationListener {
                     try { Records.onTripSaved(app, t) } catch (_: Exception) {}
                     try { Trophies.onTripSaved(app) } catch (_: Exception) {}
                     try { Maintenance.onTripSaved(app, t) } catch (_: Exception) {}
+                    try { FuelAlerts.onTripSaved(app, t) } catch (_: Exception) {}
                 } catch (e: Exception) {
                     LogBus.log("[trip] recovery failed: ${e.message}")
                 }

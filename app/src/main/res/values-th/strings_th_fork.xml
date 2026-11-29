@@ -41,4 +41,24 @@
     <string name="thtank_basis_dash">นับจากรูปหน้าจอเมื่อ %1$s วิ่งไปแล้ว %2$s km</string>
     <string name="thtank_basis_cons">%1$s ลิตร/100 km</string>
     <string name="thtank_disclaimer">เป็นค่าประมาณ นับเฉพาะทริปที่แอพบันทึก ถ่ายรูปหน้าจอเป็นระยะเพื่อแก้ค่าให้ตรง</string>
+    <string name="thalert_channel">น้ำมัน</string>
+    <string name="thalert_low_title">⛽ น้ำมันใกล้หมด เหลือ ~%1$s%%</string>
+    <string name="thalert_low_text">น้ำมันในถังประมาณ %1$s ลิตร วิ่งได้อีกราว %2$s แตะเพื่อดูปั๊มใกล้ๆ</string>
+    <string name="thalert_nav">นำทางไปปั๊ม</string>
+    <string name="thalert_nav_query">ปั๊มน้ำมัน</string>
+    <string name="thalert_photo_title">📷 ถ่ายรูปหน้าจอรถไหม</string>
+    <string name="thalert_photo_text">ถ่ายรูปเดียว เลขไมล์และน้ำมันในแอพจะตรงขึ้น</string>
+    <string name="thalert_photo_switch">เตือนให้ถ่ายรูปหน้าจอหลังขี่</string>
+    <string name="thplan_import">📖 นำเข้าแผนจากรูปคู่มือ (AI)</string>
+    <string name="thplan_reading">กำลังอ่านตารางเช็กระยะ…</string>
+    <string name="thplan_empty">ไม่พบตารางเช็กระยะในรูปนี้ ถ่ายให้เห็นทั้งตาราง ตรงและชัด</string>
+    <string name="thplan_confirm_title">แผนจากคู่มือรถ</string>
+    <string name="thplan_confirm_msg">ตรวจรายการเทียบกับคู่มือก่อนกดใช้ แผนนี้จะแทนแผนเดิม ส่วนรายการที่เพิ่มเองยังอยู่</string>
+    <string name="threceipt_button">🧾 ใบเสร็จ</string>
+    <string name="threceipt_reading">กำลังอ่านใบเสร็จ…</string>
+    <string name="thprice_loading">กำลังโหลดราคา %1$s วันนี้…</string>
+    <string name="thprice_today">วันนี้: %1$s %2$s ฿/ลิตร (บางจาก กทม.)</string>
+    <string name="thprice_unavailable">โหลดราคาน้ำมันวันนี้ไม่ได้</string>
+    <string name="thprice_kind">⛽ ชนิดน้ำมัน</string>
+    <string name="thprice_autofill">ใส่ลิตรหรือบาทอย่างใดอย่างหนึ่ง แอพคำนวณอีกช่องให้</string>
 </resources>

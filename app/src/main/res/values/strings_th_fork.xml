@@ -42,4 +42,24 @@
     <string name="thtank_basis_dash">From the dash photo on %1$s, %2$s km since</string>
     <string name="thtank_basis_cons">%1$s L/100 km</string>
     <string name="thtank_disclaimer">Estimate: only rides recorded by the app count. Take a dash photo now and then to correct it.</string>
+    <string name="thalert_channel">Fuel</string>
+    <string name="thalert_low_title">⛽ Fuel low: ~%1$s%% left</string>
+    <string name="thalert_low_text">About %1$s L in the tank, ≈ %2$s to go. Tap for stations nearby.</string>
+    <string name="thalert_nav">Navigate to a station</string>
+    <string name="thalert_nav_query">petrol station</string>
+    <string name="thalert_photo_title">📷 Photo of the dash?</string>
+    <string name="thalert_photo_text">One photo keeps the odometer and fuel estimate accurate.</string>
+    <string name="thalert_photo_switch">Remind me to photograph the dash after a ride</string>
+    <string name="thplan_import">📖 Import plan from a manual photo (AI)</string>
+    <string name="thplan_reading">Reading the maintenance table…</string>
+    <string name="thplan_empty">No maintenance table found in that photo. Photograph the whole table, flat and sharp.</string>
+    <string name="thplan_confirm_title">Plan from your manual</string>
+    <string name="thplan_confirm_msg">Check these rows against the manual before applying. They replace the current plan; your own tasks stay.</string>
+    <string name="threceipt_button">🧾 Receipt</string>
+    <string name="threceipt_reading">Reading the receipt…</string>
+    <string name="thprice_loading">Today\'s price of %1$s…</string>
+    <string name="thprice_today">Today: %1$s %2$s ฿/L (Bangchak, Bangkok)</string>
+    <string name="thprice_unavailable">Today\'s Thai fuel price is unavailable</string>
+    <string name="thprice_kind">⛽ Fuel type</string>
+    <string name="thprice_autofill">Fill in litres or baht: the other is worked out.</string>
 </resources>

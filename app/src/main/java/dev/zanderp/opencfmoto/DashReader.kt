@@ -151,7 +151,95 @@ object DashReader {
         .build()
 
     /** Blocking network call: run it off the main thread. Throws [ReadError]. */
-    fun read(apiKey: String, jpegBase64: String): Reading {
+    fun read(apiKey: String, jpegBase64: String): Reading =
+        fromJson(ask(apiKey, jpegBase64, PROMPT, SCHEMA).put("at", System.currentTimeMillis()))
+
+    // ---------------------------------------------------------------- fuel receipt
+
+    data class Receipt(val liters: Double?, val amount: Double?, val pricePerLiter: Double?, val fuel: String?, val station: String?)
+
+    private val RECEIPT_PROMPT = """
+        This photo shows a fuel receipt or a fuel pump display from a petrol station (usually in Thailand:
+        PTT, Bangchak, Shell, Caltex, PT, Esso…). Read:
+        - liters: litres dispensed.
+        - amount: total paid, in the receipt's currency (Thai baht on Thai receipts).
+        - price_per_liter: unit price.
+        - fuel: the fuel product as printed (e.g. "แก๊สโซฮอล์ 95").
+        - station: brand or station name.
+        Use null for anything not visible or not readable with confidence. Never guess digits.
+    """.trimIndent()
+
+    private val RECEIPT_SCHEMA: JsonOutputFormat.Schema = objectSchema(
+        mapOf(
+            "liters" to nullable("number"),
+            "amount" to nullable("number"),
+            "price_per_liter" to nullable("number"),
+            "fuel" to nullable("string"),
+            "station" to nullable("string"),
+        ),
+    )
+
+    fun readReceipt(apiKey: String, jpegBase64: String): Receipt {
+        val o = ask(apiKey, jpegBase64, RECEIPT_PROMPT, RECEIPT_SCHEMA)
+        return Receipt(o.dbl("liters"), o.dbl("amount"), o.dbl("price_per_liter"), o.str("fuel"), o.str("station"))
+    }
+
+    // ---------------------------------------------------------------- maintenance table from the manual
+
+    data class PlanRow(val name: String, val firstKm: Int?, val everyKm: Int?, val everyMonths: Int?)
+
+    private val PLAN_PROMPT = """
+        This photo shows the periodic maintenance table of a motorcycle owner's manual (for example a
+        Zontes 368G). Turn it into a list of maintenance items. For each item:
+        - name: the item in Thai, short (e.g. "น้ำมันเครื่อง", "ไส้กรองน้ำมันเครื่อง", "หัวเทียน").
+          Keep inspect-only items, adding "(ตรวจ)" to their name.
+        - first_km: the first service odometer reading in km if the table has a separate first service, else null.
+        - every_km: the repeat interval in km, else null.
+        - every_months: the repeat interval in months, else null.
+        If the table uses miles, convert to km. Only use what the table shows: if a value is not printed, use null.
+        Never invent items or intervals. If the photo is not a maintenance table, return an empty list.
+    """.trimIndent()
+
+    private val PLAN_SCHEMA: JsonOutputFormat.Schema = objectSchema(
+        mapOf(
+            "items" to mapOf(
+                "type" to "array",
+                "items" to mapOf(
+                    "type" to "object",
+                    "properties" to mapOf(
+                        "name" to mapOf("type" to "string"),
+                        "first_km" to nullable("integer"),
+                        "every_km" to nullable("integer"),
+                        "every_months" to nullable("integer"),
+                    ),
+                    "required" to listOf("name", "first_km", "every_km", "every_months"),
+                    "additionalProperties" to false,
+                ),
+            ),
+        ),
+    )
+
+    fun readPlan(apiKey: String, jpegBase64: String): List<PlanRow> {
+        val arr = ask(apiKey, jpegBase64, PLAN_PROMPT, PLAN_SCHEMA).optJSONArray("items") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val name = o.str("name") ?: return@mapNotNull null
+            PlanRow(name, o.int("first_km"), o.int("every_km"), o.int("every_months"))
+                .takeIf { it.everyKm != null || it.everyMonths != null || it.firstKm != null }
+        }
+    }
+
+    // ---------------------------------------------------------------- shared call
+
+    private fun objectSchema(props: Map<String, Any>): JsonOutputFormat.Schema = JsonOutputFormat.Schema.builder()
+        .putAdditionalProperty("type", JsonValue.from("object"))
+        .putAdditionalProperty("properties", JsonValue.from(props))
+        .putAdditionalProperty("required", JsonValue.from(props.keys.toList()))
+        .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+        .build()
+
+    /** One image + instructions → the JSON object matching [schema]. Throws [ReadError]. */
+    private fun ask(apiKey: String, jpegBase64: String, prompt: String, schema: JsonOutputFormat.Schema): JSONObject {
         val client = AnthropicOkHttpClient.builder()
             .apiKey(apiKey)
             .timeout(Duration.ofSeconds(120))
@@ -163,7 +251,7 @@ object DashReader {
                 .outputConfig(
                     OutputConfig.builder()
                         .effort(OutputConfig.Effort.MEDIUM)
-                        .format(JsonOutputFormat.builder().schema(SCHEMA).build())
+                        .format(JsonOutputFormat.builder().schema(schema).build())
                         .build(),
                 )
                 // If a safety classifier declines, the server retries on a fallback model by itself.
@@ -177,15 +265,14 @@ object DashReader {
                                 .data(jpegBase64)
                                 .build(),
                         ),
-                        ContentBlockParam.ofText(TextBlockParam.builder().text(PROMPT).build()),
+                        ContentBlockParam.ofText(TextBlockParam.builder().text(prompt).build()),
                     ),
                 )
                 .build()
             val msg = client.messages().create(params)
             if (msg.stopReason().orElse(null) == StopReason.REFUSAL) throw ReadError(R.string.thdash_err_refused)
             val text = msg.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("")
-            val json = runCatching { JSONObject(text) }.getOrElse { throw ReadError(R.string.thdash_err_parse, it) }
-            return fromJson(json.put("at", System.currentTimeMillis()))
+            return runCatching { JSONObject(text) }.getOrElse { throw ReadError(R.string.thdash_err_parse, it) }
         } catch (e: ReadError) {
             throw e
         } catch (e: UnauthorizedException) {
