@@ -58,13 +58,13 @@ object NavLauncher {
                 Intent.ACTION_VIEW,
                 Uri.parse(
                     "https://www.google.com/maps/dir/?api=1&destination=$enc" +
-                        "&travelmode=driving&dir_action=navigate",
+                        "&travelmode=two-wheeler&dir_action=navigate",
                 ),
             ).setPackage(MAPS_PKG),
-            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$enc&mode=d"))
+            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$enc&mode=l"))
                 .setPackage(MAPS_PKG),
             Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$enc")).setPackage(MAPS_PKG),
-            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$enc")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$enc&mode=l")),
         )
         return startFirst(context, intents, dest, log)
     }
@@ -99,13 +99,13 @@ object NavLauncher {
                 Intent.ACTION_VIEW,
                 Uri.parse(
                     "https://www.google.com/maps/dir/?api=1&destination=$coord" +
-                        "&travelmode=driving&dir_action=navigate",
+                        "&travelmode=two-wheeler&dir_action=navigate",
                 ),
             ).setPackage(MAPS_PKG),
-            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$coord&mode=d"))
+            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$coord&mode=l"))
                 .setPackage(MAPS_PKG),
             Intent(Intent.ACTION_VIEW, Uri.parse("geo:$coord?q=$pin")).setPackage(MAPS_PKG),
-            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$coord")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$coord&mode=l")),
         )
         return startFirst(context, intents, label?.takeIf { it.isNotBlank() } ?: coord, log)
     }

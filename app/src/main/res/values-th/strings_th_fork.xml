@@ -66,4 +66,5 @@
     <string name="thdash_err_ocr">อ่านตัวเลขในรูปนี้ไม่ได้ ลองถ่ายใกล้ขึ้นและไม่ให้มีแสงสะท้อน</string>
     <string name="thfuel_open_maps">ค้นหาปั๊มใน Google Maps</string>
     <string name="thfuel_retry">ลองใหม่</string>
+    <string name="thcrash_call_1669">📞 โทร 1669 เรียกรถพยาบาล</string>
 </resources>

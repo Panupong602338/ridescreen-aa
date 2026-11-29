@@ -81,6 +81,18 @@ class CrashAlertActivity : AppCompatActivity() {
         root.addView(sendBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = (24 * dp).toInt()
         })
+        // RideScreen AA TH: Thailand's emergency medical number, one tap to the dialer (no permission
+        // needed; it does not cancel the alert to the rider's contacts).
+        root.addView(MaterialButton(this).apply {
+            text = getString(R.string.thcrash_call_1669)
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(20, 20, 20))
+            cornerRadius = (32 * dp).toInt()
+            setOnClickListener { callEmergency() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (72 * dp).toInt()).apply {
+            topMargin = (16 * dp).toInt()
+        })
         setContentView(root)
         if (!CrashDetector.alarmActive) finish()
     }
@@ -104,6 +116,15 @@ class CrashAlertActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() { /* use "I'm OK" */ }
 
+    private fun callEmergency() {
+        LogBus.log("[CRASH] rider opened the dialer for $EMERGENCY_NUMBER")
+        try {
+            startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$EMERGENCY_NUMBER")))
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, R.string.open_failed, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun renderSent(sentTo: List<String>, test: Boolean) {
         ticker.removeCallbacks(tick)
         count.textSize = 28f
@@ -120,6 +141,8 @@ class CrashAlertActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Thailand: emergency medical services (สพฉ.). */
+        const val EMERGENCY_NUMBER = "1669"
         private var current: WeakReference<CrashAlertActivity>? = null
         fun close() { current?.get()?.finish() }
         fun showSent(sentTo: List<String>, test: Boolean) { current?.get()?.renderSent(sentTo, test) }

@@ -123,7 +123,8 @@ object MapPrefs {
         prefs(ctx).edit().putString(KEY_ROUTE_MODE, mode.name).apply()
     }
 
-    fun avoidTolls(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AVOID_TOLLS, false)
+    // RideScreen AA TH: on by default, motorcycles are not allowed on Thai expressways (tolled).
+    fun avoidTolls(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AVOID_TOLLS, true)
 
     fun setAvoidTolls(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_AVOID_TOLLS, on).apply()

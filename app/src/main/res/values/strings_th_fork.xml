@@ -67,4 +67,5 @@
     <string name="thdash_err_ocr">Couldn\'t read text in that photo. Try again closer, without glare.</string>
     <string name="thfuel_open_maps">Search petrol stations in Google Maps</string>
     <string name="thfuel_retry">Try again</string>
+    <string name="thcrash_call_1669">📞 Call 1669 (ambulance)</string>
 </resources>

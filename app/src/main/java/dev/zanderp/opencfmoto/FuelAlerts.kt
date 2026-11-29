@@ -53,7 +53,7 @@ object FuelAlerts {
             String.format(loc, "%.1f", e.liters ?: 0.0),
             e.rangeKm?.let { Maintenance.fmtKm(it) } ?: "—",
         )
-        val nav = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(app.getString(R.string.thalert_nav_query))))
+        val nav = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(app.getString(R.string.thalert_nav_query)) + "&mode=l"))
             .setPackage("com.google.android.apps.maps")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val list = Intent(app, FuelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
