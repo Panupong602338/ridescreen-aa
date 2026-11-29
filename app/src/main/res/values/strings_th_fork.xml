@@ -88,4 +88,7 @@
     <string name="thexpiry_reading">Reading the date…</string>
     <string name="thexpiry_not_found">No expiry date found in the photo: pick it yourself.</string>
     <string name="thexpiry_saved">Due on %1$s</string>
+    <string name="thdash_pick_odo">Odometer not found: tap the right number or type it:</string>
+    <string name="thocr_raw">Text read from the photo:</string>
+    <string name="threceipt_pick">Not everything was found: tap a number to fill the litres or baht field.</string>
 </resources>

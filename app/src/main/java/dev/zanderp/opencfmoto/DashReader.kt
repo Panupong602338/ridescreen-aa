@@ -37,9 +37,18 @@ object DashReader {
         val notes: String,
         /** [Maintenance.Book.appKm] when the photo was read: lets [FuelTank] count km since. */
         val appKm: Double? = null,
+        /** Text the OCR saw (shown when values are missing; not stored). */
+        val raw: List<String> = emptyList(),
     )
 
-    data class Receipt(val liters: Double?, val amount: Double?, val pricePerLiter: Double?, val fuel: String?, val station: String?)
+    data class Receipt(
+        val liters: Double?, val amount: Double?, val pricePerLiter: Double?, val fuel: String?, val station: String?,
+        /** Text the OCR saw (shown when values are missing). */
+        val raw: List<String> = emptyList(),
+    )
+
+    /** Every number the OCR saw, for the rider to pick from when parsing missed one. */
+    fun numbersIn(raw: List<String>): List<Double> = raw.flatMap { DashOcr.numbers(it) }.distinct()
 
     /** What went wrong, mapped to a string resource the UI can show. */
     class ReadError(val messageRes: Int, cause: Throwable? = null) : Exception(cause)
@@ -77,10 +86,24 @@ object DashReader {
         }
     }
 
+    /**
+     * ML Kit first (screens photographed at an angle, Latin labels); when that finds no odometer,
+     * OpenThai OCR reads the photo too and both are parsed together.
+     */
     fun read(ctx: Context, uri: Uri): Reading {
-        val lines = recognize(ctx, uri)
-        LogBus.log("[DASH-OCR] ${lines.size} lines")
-        return DashOcr.parseDash(lines, System.currentTimeMillis())
+        val latin = runCatching { recognize(ctx, uri) }
+            .onFailure { LogBus.log("[DASH-OCR] ML Kit failed: $it") }
+            .getOrDefault(emptyList())
+        LogBus.log("[DASH-OCR] ML Kit ${latin.size} lines: ${latin.joinToString(" | ").take(400)}")
+        val first = DashOcr.parseDash(latin, System.currentTimeMillis())
+        if (first.odometerKm != null) return first.copy(raw = latin)
+        val thai = runCatching { ThaiOcr.read(ctx, uri) }
+            .onFailure { LogBus.log("[DASH-OCR] Thai OCR failed: $it") }
+            .getOrDefault(emptyList())
+        LogBus.log("[DASH-OCR] OpenThai ${thai.size} rows: ${thai.joinToString(" | ").take(400)}")
+        if (latin.isEmpty() && thai.isEmpty()) throw ReadError(R.string.thdash_err_ocr)
+        val all = latin + thai
+        return DashOcr.parseDash(all, System.currentTimeMillis()).copy(raw = all)
     }
 
     /**
@@ -91,10 +114,12 @@ object DashReader {
         val thai = runCatching { ThaiOcr.read(ctx, uri) }
             .onFailure { LogBus.log("[RECEIPT-OCR] Thai OCR failed: ${it.message}") }
             .getOrDefault(emptyList())
-        val latin = runCatching { recognize(ctx, uri) }.getOrDefault(emptyList())
+        val latin = runCatching { recognize(ctx, uri) }
+            .onFailure { LogBus.log("[RECEIPT-OCR] ML Kit failed: $it") }
+            .getOrDefault(emptyList())
         if (thai.isEmpty() && latin.isEmpty()) throw ReadError(R.string.thdash_err_ocr)
-        LogBus.log("[RECEIPT-OCR] ${thai.size} Thai rows + ${latin.size} ML Kit lines")
-        return DashOcr.parseReceipt(thai + latin)
+        LogBus.log("[RECEIPT-OCR] ${thai.size} Thai rows + ${latin.size} ML Kit lines: ${(thai + latin).joinToString(" | ").take(400)}")
+        return DashOcr.parseReceipt(thai + latin).copy(raw = thai + latin)
     }
 
     // ---------------------------------------------------------------- json

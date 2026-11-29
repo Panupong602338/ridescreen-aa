@@ -583,23 +583,42 @@ class MaintenanceActivity : AppCompatActivity() {
         val euros = number(receipt?.amount?.let { String.format(loc, "%.2f", it) }, getString(R.string.maint_euros), decimal = true)
         val hint = text("", 12f, R.color.text_secondary)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(liters); addView(euros); addView(hint) }
+        // A receipt that didn't give both numbers: offer what the OCR read; a tap fills the focused
+        // field (or the first empty one).
+        if (receipt != null && (receipt.liters == null || receipt.amount == null)) {
+            box.addView(text(getString(R.string.threceipt_pick), 12f, R.color.text_secondary).apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
+            })
+            val nums = DashReader.numbersIn(receipt.raw).filter { it > 0 && it < 10_000 }
+            if (nums.isNotEmpty()) box.addView(numberChips(nums) { v ->
+                val target = when {
+                    euros.hasFocus() -> euros
+                    liters.hasFocus() -> liters
+                    liters.text.isNullOrBlank() -> liters
+                    else -> euros
+                }
+                target.setText(String.format(Locale.ROOT, "%.2f", v))
+            })
+            rawText(receipt.raw)?.let { box.addView(it) }
+        }
         // Unit price: the receipt's own, else today's reference price.
         var unit: Double? = receipt?.pricePerLiter
-        if (receipt != null) {
-            hint.text = listOfNotNull(receipt.station, receipt.fuel,
-                receipt.pricePerLiter?.let { String.format(Locale.getDefault(), "%.2f %s/L", it, Money.symbol()) }).joinToString(" · ")
-        }
+        val receiptLine = receipt?.let {
+            listOfNotNull(it.station, it.fuel,
+                it.pricePerLiter?.let { p -> String.format(Locale.getDefault(), "%.2f %s/L", p, Money.symbol()) }).joinToString(" · ")
+        }.orEmpty()
+        hint.text = receiptLine
         if (unit == null) loadPrice { p ->
             if (p != null) {
                 unit = p.today
-                hint.text = getString(R.string.thprice_today, p.name, String.format(Locale.getDefault(), "%.2f", p.today)) +
-                    "\n" + getString(R.string.thprice_autofill)
+                hint.text = listOf(receiptLine, getString(R.string.thprice_today, p.name, String.format(Locale.getDefault(), "%.2f", p.today)),
+                    getString(R.string.thprice_autofill)).filter { it.isNotBlank() }.joinToString("\n")
             }
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.maint_refuel)
             .setMessage(R.string.maint_refuel_dialog)
-            .setView(padded(box))
+            .setView(scrollable(padded(box)))
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 var l = liters.text.toString().replace(',', '.').toDoubleOrNull()
                 var amount = euros.text.toString().replace(',', '.').toDoubleOrNull()
@@ -860,22 +879,57 @@ class MaintenanceActivity : AppCompatActivity() {
                     })
                 }
             }
-            if (r.odometerKm != null) {
-                addView(text(getString(R.string.thdash_confirm_odo), 12f, R.color.text_secondary).apply {
-                    (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
-                })
-                addView(odo)
+            // The odometer is always editable; when it wasn't found, the numbers the OCR saw are offered.
+            addView(text(getString(if (r.odometerKm != null) R.string.thdash_confirm_odo else R.string.thdash_pick_odo),
+                12f, R.color.text_secondary).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) })
+            addView(odo)
+            if (r.odometerKm == null) {
+                val candidates = DashReader.numbersIn(r.raw).filter { it >= 10 && it == Math.floor(it) }.sortedDescending()
+                if (candidates.isNotEmpty()) addView(numberChips(candidates) { v -> odo.setText(String.format(Locale.ROOT, "%.0f", v)) })
             }
+            rawText(r.raw)?.let { addView(it) }
         }
-        val dlg = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.thdash_result_title)
-            .setView(padded(box))
+            .setView(scrollable(padded(box)))
             .setNegativeButton(R.string.thdash_close, null)
-        if (r.odometerKm != null) dlg.setPositiveButton(R.string.thdash_use_odo) { _, _ ->
-            odo.text.toString().replace(',', '.').toDoubleOrNull()?.let { Maintenance.setOdometer(this, it); render() }
-        }
-        dlg.show()
+            .setPositiveButton(R.string.thdash_use_odo) { _, _ ->
+                odo.text.toString().replace(',', '.').toDoubleOrNull()?.let { Maintenance.setOdometer(this, it); render() }
+            }
+            .show()
     }
+
+    /** A row of tappable numbers (what the OCR read), for the rider to pick the right one. */
+    private fun numberChips(values: List<Double>, onPick: (Double) -> Unit): View {
+        val loc = Locale.getDefault()
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        values.take(12).forEach { v ->
+            row.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = if (v == Math.floor(v)) String.format(loc, "%.0f", v) else String.format(loc, "%.2f", v)
+                isAllCaps = false
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(12), 0, dp(12), 0)
+                setOnClickListener { onPick(v) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
+        }
+        return android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+            layoutParams = lp().apply { topMargin = dp(6) }
+        }
+    }
+
+    /** "What the photo said" (first lines), so a miss can be understood or reported. */
+    private fun rawText(raw: List<String>): View? {
+        if (raw.isEmpty()) return null
+        return text(getString(R.string.thocr_raw) + "\n" + raw.take(14).joinToString("\n"), 11f, R.color.text_secondary).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
+            setTextIsSelectable(true)
+        }
+    }
+
+    private fun scrollable(v: View) = ScrollView(this).apply { addView(v) }
 
     // ---------------------------------------------------------------- view helpers
 

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- RideScreen AA TH: header card, the "all rides" controls on two rows, the map in a rounded card. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/trip_map_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -13,26 +15,28 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/map_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/archivo_black"
+            android:maxLines="2"
             android:text="@string/main_trip"
             android:textColor="@color/text_primary"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/map_stats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="2dp"
             android:text=""
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
+            android:textColor="@color/brand_gold"
+            android:textSize="14sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -46,8 +50,10 @@
                 style="@style/Widget.OpenCfMoto.Button.Pill"
                 android:layout_width="wrap_content"
                 android:maxLines="1"
-                android:visibility="gone"
-                android:text="@string/tv_button" />
+                android:minHeight="44dp"
+                android:text="@string/tv_button"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/map_share"
@@ -55,69 +61,102 @@
                 android:layout_width="wrap_content"
                 android:layout_marginStart="10dp"
                 android:maxLines="1"
-                android:text="@string/share_button" />
+                android:minHeight="44dp"
+                android:text="@string/share_button"
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- "Everything I've ridden": routes / heat, and the period. Hidden for a single trip. -->
+    <!-- "Everything I've ridden": how to draw it, then which period. Hidden for a single trip. -->
     <LinearLayout
         android:id="@+id/map_controls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="8dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_stat_tile"
+        android:orientation="vertical"
+        android:padding="8dp"
         android:visibility="gone">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/map_mode_routes"
-            style="@style/Widget.OpenCfMoto.Segment"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/map_mode_routes" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/map_mode_heat"
-            style="@style/Widget.OpenCfMoto.Segment"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:text="@string/map_mode_heat" />
+            android:orientation="horizontal">
 
-        <View
-            android:layout_width="1dp"
-            android:layout_height="match_parent"
-            android:layout_marginHorizontal="6dp"
-            android:background="@color/text_secondary"
-            android:alpha="0.3" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/map_mode_routes"
+                style="@style/Widget.OpenCfMoto.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="@string/map_mode_routes" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/map_period_month"
-            style="@style/Widget.OpenCfMoto.Segment"
-            android:layout_width="0dp"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/map_mode_heat"
+                style="@style/Widget.OpenCfMoto.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="@string/map_mode_heat" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/map_period_month" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/map_period_year"
-            style="@style/Widget.OpenCfMoto.Segment"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/map_period_year" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/map_period_all"
-            style="@style/Widget.OpenCfMoto.Segment"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/map_period_all" />
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/map_period_month"
+                style="@style/Widget.OpenCfMoto.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="@string/map_period_month" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/map_period_year"
+                style="@style/Widget.OpenCfMoto.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="@string/map_period_year" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/map_period_all"
+                style="@style/Widget.OpenCfMoto.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="@string/map_period_all" />
+        </LinearLayout>
     </LinearLayout>
 
-    <org.osmdroid.views.MapView
-        android:id="@+id/map"
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="12dp"
+        android:layout_weight="1"
+        app:cardBackgroundColor="@color/surface"
+        app:cardCornerRadius="22dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
+
+        <org.osmdroid.views.MapView
+            android:id="@+id/map"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

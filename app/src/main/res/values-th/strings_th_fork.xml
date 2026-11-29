@@ -87,4 +87,7 @@
     <string name="thexpiry_reading">กำลังอ่านวันที่…</string>
     <string name="thexpiry_not_found">ไม่พบวันหมดอายุในรูป เลือกวันเองได้เลย</string>
     <string name="thexpiry_saved">ครบกำหนดวันที่ %1$s</string>
+    <string name="thdash_pick_odo">ไม่พบเลขไมล์ แตะตัวเลขที่ใช่ หรือพิมพ์เอง:</string>
+    <string name="thocr_raw">ข้อความที่อ่านได้จากรูป:</string>
+    <string name="threceipt_pick">อ่านได้ไม่ครบ แตะตัวเลขด้านล่างเพื่อใส่ในช่องลิตรหรือบาท</string>
 </resources>
