@@ -189,9 +189,11 @@ class TripsListActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(10) }
-            radius = dp(18).toFloat()
+            radius = dp(22).toFloat()
+            strokeWidth = 0
+            cardElevation = 0f
             setCardBackgroundColor(ContextCompat.getColor(this@TripsListActivity, R.color.surface))
-            setContentPadding(dp(16), dp(14), dp(16), dp(14))
+            setContentPadding(dp(14), dp(14), dp(14), dp(12))
             isClickable = true
             setOnClickListener { TripMapActivity.start(this@TripsListActivity, trip.id) }
             setOnLongClickListener { confirmDelete(trip); true }
@@ -200,7 +202,7 @@ class TripsListActivity : AppCompatActivity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         if (trip.points.size >= 2) {
-            val thumbH = dp(112)
+            val thumbH = dp(150)
             val preview = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, thumbH,
@@ -232,24 +234,29 @@ class TripsListActivity : AppCompatActivity() {
             col.addView(preview)
         }
 
-        TripNames.cached(this, trip)?.let { name ->
-            col.addView(TextView(this).apply {
-                text = name
-                setTextColor(ContextCompat.getColor(this@TripsListActivity, R.color.brand_orange))
-                textSize = 13f
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-        }
+        // RideScreen AA TH: the route name is the title; the time range sits under it.
+        val name = TripNames.cached(this, trip)
         col.addView(TextView(this).apply {
-            text = trip.timeRangeText()
+            text = name ?: trip.timeRangeText()
             setTextColor(ContextCompat.getColor(this@TripsListActivity, R.color.text_primary))
             textSize = 17f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        if (name != null) col.addView(TextView(this).apply {
+            text = "🕘 " + trip.timeRangeText()
+            setTextColor(ContextCompat.getColor(this@TripsListActivity, R.color.brand_gold))
+            textSize = 13f
         })
 
         val stats = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(ContextCompat.getColor(this@TripsListActivity, R.color.surface_high))
+            }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(10) }
@@ -382,7 +389,8 @@ class TripsListActivity : AppCompatActivity() {
         box.addView(TextView(this).apply {
             text = value
             setTextColor(ContextCompat.getColor(this@TripsListActivity, R.color.text_primary))
-            textSize = 15f
+            textSize = 16f
+            maxLines = 1
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         return box
