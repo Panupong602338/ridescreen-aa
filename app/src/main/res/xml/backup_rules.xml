@@ -9,4 +9,5 @@
     <exclude domain="sharedpref" path="crash_detector.xml" />
     <exclude domain="sharedpref" path="arrival_notice.xml" />
     <exclude domain="sharedpref" path="companion.xml" />
+    <exclude domain="sharedpref" path="dash_ai.xml" />
 </full-backup-content>

@@ -1,3 +1,11 @@
+> ## 🇹🇭 RideScreen AA TH (fork ภาษาไทย)
+>
+> Fork นี้เพิ่ม **ภาษาไทยทั้งแอพ**, **ค่าน้ำมันเป็นบาท** และ **อ่านเลขไมล์ น้ำมัน ลมยาง จากรูปหน้าจอ TFT ด้วย AI** (หน้า เช็กระยะ → อ่านค่าจากหน้าจอรถ) ตั้งใจใช้กับ Zontes 368G (ยังไม่ได้ทดสอบกับรถจริง)
+>
+> **ดาวน์โหลด:** [Releases](https://github.com/Panupong602338/ridescreen-aa/releases/latest) · **Build:** GitHub Actions สร้าง APK ให้ทุกครั้งที่ push ขึ้น `main` (ดูในแท็บ Actions → Artifacts) และสร้าง Release เมื่อ push tag `v*` เช่น `v2.5.1`
+>
+> เนื้อหาด้านล่างเป็น README ต้นฉบับ (ภาษาสเปน/อังกฤษ)
+
 <div align="center">
 
 # 🏍️ RideScreen AA

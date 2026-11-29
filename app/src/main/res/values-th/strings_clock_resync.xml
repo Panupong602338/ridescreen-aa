@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_clock_resync">ซิงก์นาฬิกาจอรถใหม่ (Zontes)</string>
+    <string name="setup_clock_resync_desc">ตัดการเชื่อมต่อไม่กี่วินาทีแล้วเชื่อมใหม่ เพื่อให้จอรถรับเวลาอีกครั้ง อัจฉริยะ: ทำเฉพาะเมื่อจอรถขอเวลาช้า (สัญญาณว่าซิงก์ไม่สำเร็จ) สูงสุด 3 ครั้ง ทุกครั้งหนึ่งรอบ: ทำในการเชื่อมต่อแรกทุกครั้งที่เปิดจอรถ ทำงานกับจอรถ Zontes เท่านั้น</string>
+    <string name="setup_clock_resync_smart">อัจฉริยะ</string>
+    <string name="setup_clock_resync_once">ทุกครั้งหนึ่งรอบ</string>
+    <string name="clock_resyncing">⏱ กำลังปรับนาฬิกาจอรถ…</string>
+</resources>

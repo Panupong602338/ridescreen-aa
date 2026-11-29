@@ -4,7 +4,10 @@ package dev.zanderp.opencfmoto
 
 import android.app.DatePickerDialog
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
@@ -17,6 +20,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
+import kotlin.concurrent.thread
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -33,6 +40,23 @@ import java.util.Locale
 class MaintenanceActivity : AppCompatActivity() {
 
     private lateinit var body: LinearLayout
+
+    // ---- Dash photo reader (RideScreen AA TH): camera or gallery → Claude reads the TFT.
+    private var pendingPhoto: Uri? = null
+
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = pendingPhoto
+        pendingPhoto = null
+        if (ok && uri != null) readDash(uri)
+    }
+
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) readDash(uri)
+    }
+
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCamera() else Toast.makeText(this, R.string.thdash_camera_denied, Toast.LENGTH_SHORT).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +98,25 @@ class MaintenanceActivity : AppCompatActivity() {
             c.addView(button(getString(R.string.maint_fix_km)) { askOdometer(book.odometer) })
         }
 
+        // Dash photo → AI reading.
+        card { c ->
+            c.addView(label(getString(R.string.thdash_title)))
+            val last = DashReader.lastReading(this, book.bikeKey)
+            if (last != null) {
+                c.addView(text(readingSummary(last), 14f, R.color.text_primary))
+                c.addView(text(getString(R.string.thdash_last_at,
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(last.at))),
+                    12f, R.color.text_secondary))
+            } else {
+                c.addView(text(getString(R.string.thdash_hint), 12f, R.color.text_secondary))
+            }
+            c.addView(row(
+                button(getString(R.string.thdash_take_photo), filled = true) { withApiKey { startCamera() } },
+                button(getString(R.string.thdash_pick_photo)) { withApiKey { pickPhoto.launch("image/*") } },
+            ))
+            c.addView(button(getString(R.string.thdash_api_key)) { askApiKey(null) })
+        }
+
         // Tasks.
         body.addView(section(getString(R.string.maint_tasks)))
         for (t in book.tasks.filter { it.enabled }.sortedByDescending { Maintenance.status(book, it).fraction }) {
@@ -113,7 +156,7 @@ class MaintenanceActivity : AppCompatActivity() {
             c.addView(text(
                 if (cons == null) getString(R.string.maint_fuel_need_two)
                 else getString(R.string.maint_fuel_stats, String.format(Locale.getDefault(), "%.2f", cons.first),
-                    cons.second?.let { String.format(Locale.getDefault(), "%.3f €/km", it) } ?: "—", cons.third),
+                    cons.second?.let { Money.perKm(it) } ?: "—", cons.third),
                 14f, R.color.text_primary,
             ))
             c.addView(text(getString(R.string.maint_fuel_hint), 12f, R.color.text_secondary))
@@ -128,7 +171,7 @@ class MaintenanceActivity : AppCompatActivity() {
             for (e in log) {
                 val what = when (e.kind) {
                     "fuel" -> "⛽ " + String.format(Locale.getDefault(), "%.2f L", e.liters ?: 0.0) +
-                        (e.euros?.let { String.format(Locale.getDefault(), " · %.2f €", it) } ?: "")
+                        (e.euros?.let { " · " + Money.fmt(it) } ?: "")
                     else -> "🔧 " + (book.tasks.firstOrNull { it.id == e.taskId }?.name ?: e.taskId.orEmpty()) +
                         " · " + Maintenance.fmtKm(e.km)
                 }
@@ -260,6 +303,125 @@ class MaintenanceActivity : AppCompatActivity() {
         if (t != null) dlg.setNeutralButton(R.string.maint_delete) { _, _ ->
             Maintenance.deleteTask(this, t.id)
             render()
+        }
+        dlg.show()
+    }
+
+    // ---------------------------------------------------------------- dash reader
+
+    private fun withApiKey(then: () -> Unit) {
+        if (DashReader.apiKey(this) != null) then() else askApiKey(then)
+    }
+
+    private fun askApiKey(then: (() -> Unit)?) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "sk-ant-…"
+            setText(DashReader.apiKey(this@MaintenanceActivity).orEmpty())
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.thdash_api_key)
+            .setMessage(R.string.thdash_api_key_msg)
+            .setView(padded(input))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                DashReader.setApiKey(this, input.text.toString())
+                if (DashReader.apiKey(this) != null) then?.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startCamera() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchCamera()
+        } else {
+            // The app declares CAMERA (QR scanner), so Android refuses the camera intent until it is granted.
+            askCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchCamera() {
+        val dir = File(cacheDir, "dash").apply { mkdirs() }
+        val file = File(dir, "dash_${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        pendingPhoto = uri
+        runCatching { takePhoto.launch(uri) }.onFailure {
+            pendingPhoto = null
+            Toast.makeText(this, R.string.thdash_err_image, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun readDash(uri: Uri) {
+        val key = DashReader.apiKey(this) ?: return askApiKey { readDash(uri) }
+        val bikeKey = Maintenance.load(this).bikeKey
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.thdash_reading)
+            .setView(padded(LinearProgressIndicator(this).apply { isIndeterminate = true }))
+            .setCancelable(false)
+            .show()
+        thread(name = "dash-reader", isDaemon = true) {
+            val result = runCatching { DashReader.read(key, DashReader.encodeImage(this, uri)) }
+            runOnUiThread {
+                progress.dismiss()
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { r ->
+                    DashReader.saveReading(this, bikeKey, r)
+                    // Photos taken here are only needed for the request.
+                    File(cacheDir, "dash").listFiles()?.forEach { it.delete() }
+                    showReading(r)
+                    render()
+                }.onFailure { e ->
+                    val res = (e as? DashReader.ReadError)?.messageRes ?: R.string.thdash_err_service
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.thdash_title)
+                        .setMessage(getString(res))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun readingSummary(r: DashReader.Reading): String {
+        val loc = Locale.getDefault()
+        val lines = ArrayList<String>()
+        r.odometerKm?.let { lines += getString(R.string.thdash_odo, Maintenance.fmtKm(it)) }
+        r.tripKm?.let { lines += getString(R.string.thdash_trip, String.format(loc, "%.1f km", it)) }
+        val fuel = when {
+            r.fuelBars != null && r.fuelBarsTotal != null -> "${r.fuelBars}/${r.fuelBarsTotal}" +
+                (r.fuelPercent?.let { String.format(loc, " (~%.0f%%)", it) } ?: "")
+            r.fuelPercent != null -> String.format(loc, "~%.0f%%", r.fuelPercent)
+            else -> null
+        }
+        fuel?.let { lines += getString(R.string.thdash_fuel, it) }
+        r.rangeKm?.let { lines += getString(R.string.thdash_range, Maintenance.fmtKm(it)) }
+        if (r.tyreFront != null || r.tyreRear != null) {
+            fun p(v: Double?) = v?.let { String.format(loc, "%.1f", it) } ?: "—"
+            lines += getString(R.string.thdash_tyres, p(r.tyreFront), p(r.tyreRear), r.tyreUnit.orEmpty())
+        }
+        if (r.notes.isNotBlank()) lines += r.notes
+        return if (lines.isEmpty()) getString(R.string.thdash_nothing) else lines.joinToString("\n")
+    }
+
+    /** Shows what was read; the odometer goes into the logbook only after the rider confirms it. */
+    private fun showReading(r: DashReader.Reading) {
+        val odo = number(r.odometerKm?.let { String.format(Locale.ROOT, "%.0f", it) }, getString(R.string.maint_odometer_input))
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(readingSummary(r), 14f, R.color.text_primary))
+            if (r.odometerKm != null) {
+                addView(text(getString(R.string.thdash_confirm_odo), 12f, R.color.text_secondary).apply {
+                    (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
+                })
+                addView(odo)
+            }
+        }
+        val dlg = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.thdash_result_title)
+            .setView(padded(box))
+            .setNegativeButton(R.string.thdash_close, null)
+        if (r.odometerKm != null) dlg.setPositiveButton(R.string.thdash_use_odo) { _, _ ->
+            odo.text.toString().replace(',', '.').toDoubleOrNull()?.let { Maintenance.setOdometer(this, it); render() }
         }
         dlg.show()
     }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bike_gone_channel">ไม่พบรถ</string>
+    <string name="bike_gone_title">หยุดรอรถแล้ว</string>
+    <string name="bike_gone_text">รถดับไป 20 นาที แอพจึงหยุดค้นหาเพื่อประหยัดแบต แตะเชื่อมต่อเมื่อกลับมาขึ้นรถ</string>
+    <string name="tr_channel">ถ้วยรางวัล</string>
+    <string name="tr_unlocked_title">🏆 ปลดล็อกถ้วยรางวัล!</string>
+    <string name="tr_screen_title">ถ้วยรางวัล</string>
+    <string name="tr_header">ปลดล็อกแล้ว %1$d จาก %2$d</string>
+    <string name="tr_next">ถัดไป</string>
+    <string name="tr_earned_on">ได้รับเมื่อ %1$s</string>
+    <string name="tr_card_line">🏆 ถ้วยรางวัล: %1$d จาก %2$d · ดูทั้งหมด ›</string>
+    <string name="tr_distance">ระยะทาง</string>
+    <string name="tr_distance_d">ขี่รวม %1$s km</string>
+    <string name="tr_longest">ทริปไกล</string>
+    <string name="tr_longest_d">ขี่ทริปเดียว %1$s km ขึ้นไป</string>
+    <string name="tr_speed">ความเร็วสูงสุด</string>
+    <string name="tr_speed_d">ทำความเร็วถึง %1$s km/h (GPS)</string>
+    <string name="tr_streak">ขี่ต่อเนื่อง</string>
+    <string name="tr_streak_d">ขี่ติดต่อกัน %1$s วัน</string>
+    <string name="tr_rides">ขาประจำ</string>
+    <string name="tr_rides_d">บันทึก %1$s ทริป</string>
+    <string name="tr_hours">ชั่วโมงบนอาน</string>
+    <string name="tr_hours_d">ขี่รวม %1$s ชั่วโมง</string>
+    <string name="tr_months">ขี่ทั้งปี</string>
+    <string name="tr_months_d">ขี่ใน %1$s เดือนที่ต่างกัน</string>
+    <string name="tr_early">ตื่นเช้า</string>
+    <string name="tr_early_d">เริ่มขี่ก่อน 7:00</string>
+    <string name="tr_night">นักบิดยามค่ำ</string>
+    <string name="tr_night_d">จบทริปหลัง 23:00</string>
+    <string name="tr_weekend">นักบิดวันหยุด</string>
+    <string name="tr_weekend_d">ขี่ทั้งวันเสาร์และวันอาทิตย์ในสุดสัปดาห์เดียวกัน</string>
+</resources>

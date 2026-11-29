@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rs_about_tagline">Android Auto ไร้สายบนจอรถมอเตอร์ไซค์ของคุณ (จอ Carbit/EasyConnect) พร้อมการแก้ไขและฟีเจอร์เสริมสำหรับ Zontes 125X / ZT125T-X พัฒนาต่อจาก OpenCfMoto</string>
+    <string name="rs_about_community">มีคำถาม มี log หรือใช้รถรุ่นใหม่? เปิด issue บน GitHub หรือถามในกลุ่มได้เลย การบริจาคช่วยแบ่งเบาค่าใช้จ่าย</string>
+    <string name="rs_about_issues">GitHub</string>
+    <string name="rs_about_copyright">© 2026 Alexandru (zanderp), OpenCfMoto\n© 2026 Manel (mgb1982), RideScreen AA</string>
+    <string name="rs_about_copyright_body">RideScreen AA ดูแลโดย Manel (mgb1982) เป็นงานที่พัฒนาต่อจาก OpenCfMoto, © 2026 Alexandru (zanderp) และเป็นซอฟต์แวร์เสรีภายใต้ GNU AGPL v3 หรือใหม่กว่าเช่นเดียวกัน ดู LICENSE และ NOTICE ใน repository</string>
+    <string name="rs_about_original">โปรเจกต์ต้นฉบับ: OpenCfMoto (zanderp)</string>
+    <string name="rs_about_source">ซอร์สโค้ด RideScreen AA</string>
+    <string name="rs_about_credits">• Alexandru (zanderp) — ผู้สร้าง OpenCfMoto แอพที่ RideScreen AA ใช้เป็นฐาน ขอบคุณมาก!\n• Manel (mgb1982) — RideScreen AA: แก้นาฬิกาจอรถ, แอพ Wear OS, ดีไซน์ใหม่, ฟีเจอร์เสริมสำหรับการขี่\n\nOpenCfMoto เองก็พัฒนาต่อจากคอมมูนิตี้ open-cfmoto:\n• dcoletto / coletz — งาน QR &amp; EasyConn ต้นฉบับ\n• BojanJ — การเชื่อมต่อตัวรับ Android Auto\n• richardbizik — รองรับ 1000 MT‑X\n• ionutradu252 / open-cflink — ปุ่มแฮนด์, ขอบจอ, การเชื่อมต่อใหม่ &amp; เก็บรายละเอียด\n• eugen0309 — Wi‑Fi Direct / เส้นทาง CL‑C450\n• Martin Escudero (martinescudero) — เส้นทาง head unit server สำหรับ Android Auto 17.4+\n• Glifaus — Wi‑Fi Direct keep-alive\n• sashop2001 — AA DPI, ทริกเกอร์ Bluetooth, ภาษาบัลแกเรีย\n• Authoritt — บันทึกข้อมูล telemetry ของรถ\n• headunit-revived — ระบบฉายภาพ Android Auto (AGPL)\n\nและทุกคนที่ช่วยทดสอบกับรถ แชร์ log และแจ้งปัญหา\n\nผู้สนับสนุนบน Ko-fi — ขอบคุณ!\n• Francisco Javier S.\n• José Antonio R.\n• Raul\n• ผู้สนับสนุนไม่ประสงค์ออกนามอีกสามท่าน</string>
+    <string name="rs_thanks_title">ขอบคุณ Alexandru</string>
+    <string name="rs_thanks_body">RideScreen AA เกิดขึ้นได้เพราะ OpenCfMoto ที่สร้างโดย Alexandru (zanderp) การเชื่อมต่อกับจอรถ, Android Auto ไร้สาย, แผนที่, การควบคุม และเกือบทุกอย่างที่แอพนี้ทำได้ เป็นผลงานของเขาและคอมมูนิตี้ open-cfmoto ที่เขารวบรวมขึ้นมา RideScreen AA แค่เพิ่มบางอย่างต่อยอดเท่านั้น ถ้าแอพนี้มีประโยชน์กับคุณ ช่วยสนับสนุนเขาด้วยนะ</string>
+    <string name="rs_thanks_kofi">❤ สนับสนุน Alexandru (Ko-fi)</string>
+    <string name="rs_thanks_github">OpenCfMoto บน GitHub</string>
+    <string name="rs_thanks_discord">Discord ของ OpenCfMoto</string>
+    <string name="rs_bikes_tested_title">ทดสอบกับ RideScreen AA แล้ว</string>
+    <string name="rs_bikes_tested">Zontes 125X (ZT125T-X) · 125V: ใช้ได้ทุกอย่าง รวมถึงนาฬิกาจอรถที่ตรงเวลาเสมอ, แอพ Wear OS และฟีเจอร์เสริมการขี่ จอเดียวกัน ต่างกันแค่แฟริ่ง\nZontes 368 G / 368 K / 368 E: ยืนยันว่าใช้ได้ ภาพพอดีจอใหญ่ตั้งแต่เชื่อมต่อครั้งแรก\nกำลังทดสอบ: Zontes 125M (เชื่อมผ่านฮอตสปอตของมือถือ) และ Zontes 350D (QR แบบ Wi‑Fi Direct) มีรถรุ่นนี้? log ของคุณช่วยได้มาก</string>
+</resources>

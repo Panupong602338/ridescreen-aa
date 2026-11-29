@@ -67,7 +67,7 @@
     <string name="maint_refuel">⛽ I\'ve refuelled</string>
     <string name="maint_refuel_dialog">Fill the tank to the top each time for an accurate consumption.</string>
     <string name="maint_liters">Litres</string>
-    <string name="maint_euros">Euros (optional)</string>
+    <string name="maint_euros">Amount paid (optional)</string>
     <string name="maint_liters_needed">Enter the litres</string>
     <string name="maint_fuel_need_two">Log two full refuels to see your real consumption.</string>
     <string name="maint_fuel_stats">%1$s L/100 km · %2$s · %3$d refuels</string>

@@ -8,6 +8,7 @@
         <exclude domain="sharedpref" path="crash_detector.xml" />
         <exclude domain="sharedpref" path="arrival_notice.xml" />
         <exclude domain="sharedpref" path="companion.xml" />
+        <exclude domain="sharedpref" path="dash_ai.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="opencfmoto_bike.xml" />
@@ -15,5 +16,6 @@
         <exclude domain="sharedpref" path="crash_detector.xml" />
         <exclude domain="sharedpref" path="arrival_notice.xml" />
         <exclude domain="sharedpref" path="companion.xml" />
+        <exclude domain="sharedpref" path="dash_ai.xml" />
     </device-transfer>
 </data-extraction-rules>

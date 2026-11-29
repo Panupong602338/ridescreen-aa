@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thdash_title">อ่านค่าจากหน้าจอรถ (AI)</string>
+    <string name="thdash_hint">ถ่ายรูปหน้าจอ TFT ให้ AI อ่านเลขไมล์จริง ระดับน้ำมัน และลมยาง ต้องมี Anthropic API key และใช้เน็ตมือถือ</string>
+    <string name="thdash_take_photo">📷 ถ่ายรูป</string>
+    <string name="thdash_pick_photo">🖼️ เลือกรูป</string>
+    <string name="thdash_api_key">Anthropic API key</string>
+    <string name="thdash_api_key_msg">สร้าง key ได้ที่ console.anthropic.com → API Keys เก็บไว้ในมือถือเครื่องนี้เท่านั้น ค่าใช้จ่ายประมาณ 1–2 เซนต์ดอลลาร์ต่อรูป</string>
+    <string name="thdash_reading">กำลังอ่านหน้าจอ…</string>
+    <string name="thdash_result_title">ค่าที่อ่านได้จากหน้าจอ</string>
+    <string name="thdash_last_at">อ่านล่าสุด: %1$s</string>
+    <string name="thdash_odo">เลขไมล์: %1$s</string>
+    <string name="thdash_trip">ทริป: %1$s</string>
+    <string name="thdash_fuel">น้ำมัน: %1$s</string>
+    <string name="thdash_range">วิ่งได้อีก: %1$s</string>
+    <string name="thdash_tyres">ลมยาง หน้า %1$s · หลัง %2$s %3$s</string>
+    <string name="thdash_nothing">อ่านค่าไม่ได้ ลองถ่ายใกล้ขึ้นและไม่ให้มีแสงสะท้อน</string>
+    <string name="thdash_confirm_odo">ตรวจเลขไมล์ก่อนบันทึก:</string>
+    <string name="thdash_use_odo">ใช้เลขไมล์นี้</string>
+    <string name="thdash_close">ปิด</string>
+    <string name="thdash_camera_denied">ต้องอนุญาตกล้องก่อนจึงจะถ่ายรูปได้</string>
+    <string name="thdash_err_image">เปิดรูปนี้ไม่ได้</string>
+    <string name="thdash_err_key">API key ใช้ไม่ได้ ตรวจที่ปุ่ม Anthropic API key</string>
+    <string name="thdash_err_busy">บริการ AI ไม่ว่าง ลองใหม่อีกสักครู่</string>
+    <string name="thdash_err_service">บริการ AI ขัดข้อง ลองใหม่ภายหลัง</string>
+    <string name="thdash_err_network">เชื่อมต่อบริการ AI ไม่ได้ ตรวจเน็ตมือถือ</string>
+    <string name="thdash_err_parse">อ่านคำตอบไม่ได้ ลองรูปอื่น</string>
+    <string name="thdash_err_refused">AI ปฏิเสธรูปนี้ ลองรูปอื่น</string>
+</resources>
