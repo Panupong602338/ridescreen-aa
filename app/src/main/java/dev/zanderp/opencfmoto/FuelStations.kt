@@ -34,16 +34,47 @@ object FuelStations {
     /** Rough Thailand bounding box: there the Spanish price tiles are skipped and OSM is used directly. */
     fun inThailand(lat: Double, lon: Double) = lat in 5.5..20.6 && lon in 97.3..105.7
 
-    /** Blocking (network): fuel stations from OpenStreetMap, nearest first, widening 5 → 15 → 40 km. */
+    /**
+     * Blocking (network): fuel stations from OpenStreetMap, nearest first. Photon (komoot's OSM
+     * search, fast) first; the public Overpass servers are often at capacity, so they're only the
+     * fallback (with a mirror, see [OverpassClient]).
+     */
     fun nearOsm(here: Location): Result {
-        val places = OverpassClient.nearbyByTag("amenity=fuel", here.latitude, here.longitude, 5_000, 25)
         val out = FloatArray(1)
-        val stations = places.map { p ->
-            Location.distanceBetween(here.latitude, here.longitude, p.lat, p.lon, out)
-            Station(p.lat, p.lon, Double.NaN, p.name, p.subtitle, "", "", out[0])
+        val fromPhoton = runCatching { photon(here, 10).ifEmpty { photon(here, 40) } }
+            .onFailure { LogBus.log("[FUEL] photon failed: ${it.message}") }
+            .getOrNull().orEmpty()
+        val stations = fromPhoton.ifEmpty {
+            OverpassClient.nearbyByTag("amenity=fuel", here.latitude, here.longitude, 5_000, 25).map { p ->
+                Station(p.lat, p.lon, Double.NaN, p.name, p.subtitle, "", "", 0f)
+            }
+        }.map { s ->
+            Location.distanceBetween(here.latitude, here.longitude, s.lat, s.lon, out)
+            s.copy(distanceM = out[0])
         }.sortedBy { it.distanceM }
         val radiusKm = stations.lastOrNull()?.let { kotlin.math.ceil(it.distanceM / 1000.0).toInt() } ?: 40
         return Result(stations, radiusKm, "", outsideSpain = false, fromOsm = true)
+    }
+
+    /** Photon reverse search filtered to amenity=fuel within [radiusKm]. */
+    private fun photon(here: Location, radiusKm: Int): List<Station> {
+        val url = "https://photon.komoot.io/reverse?lat=${here.latitude}&lon=${here.longitude}" +
+            "&radius=$radiusKm&limit=30&osm_tag=amenity:fuel"
+        val conn = AppHttp.openUrl(url) as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 15_000
+        conn.setRequestProperty("User-Agent", AppHttp.USER_AGENT)
+        if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
+        val features = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("features")
+            ?: return emptyList()
+        return (0 until features.length()).mapNotNull { i ->
+            val f = features.getJSONObject(i)
+            val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+            val p = f.optJSONObject("properties") ?: JSONObject()
+            val street = listOf(p.optString("street"), p.optString("housenumber")).filter { it.isNotBlank() }.joinToString(" ")
+            val area = listOf(p.optString("district"), p.optString("city")).filter { it.isNotBlank() }.distinct().joinToString(", ")
+            Station(c.getDouble(1), c.getDouble(0), Double.NaN, p.optString("name"), street, area, "", 0f)
+        }
     }
 
     private class Tile(val at: Long, val time: String, val rows: List<DoubleArrayWithText>?)

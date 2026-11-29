@@ -128,6 +128,25 @@ class FuelActivity : AppCompatActivity() {
     private fun fail(msg: String) {
         progress.visibility = View.GONE
         sub.text = msg
+        list.removeAllViews()
+        list.addView(retryAndMapsButtons())
+    }
+
+    /** RideScreen AA TH: when the station list can't load, retry or let Google Maps search instead. */
+    private fun retryAndMapsButtons() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(12), 0, 0)
+        addView(MaterialButton(context).apply {
+            setText(R.string.thfuel_open_maps)
+            isAllCaps = false
+            setOnClickListener {
+                val q = Uri.encode(getString(R.string.thalert_nav_query))
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$q"))) } catch (_: Exception) {
+                    Toast.makeText(this@FuelActivity, R.string.open_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+        addView(pill(getString(R.string.thfuel_retry)) { list.removeAllViews(); load() })
     }
 
     private fun render() {
@@ -141,7 +160,7 @@ class FuelActivity : AppCompatActivity() {
             // OpenStreetMap stations (Thailand…): no prices, so nearest first and no price sort.
             btnCheap.visibility = View.GONE
             btnNear.visibility = View.GONE
-            if (r.stations.isEmpty()) { sub.setText(R.string.thfuel_osm_none); return }
+            if (r.stations.isEmpty()) { sub.setText(R.string.thfuel_osm_none); list.addView(retryAndMapsButtons()); return }
             sub.text = getString(R.string.thfuel_osm_subtitle, r.radiusKm)
             r.stations.take(20).forEach { list.addView(card(it, false)) }
             return

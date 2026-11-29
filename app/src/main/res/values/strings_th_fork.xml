@@ -65,4 +65,6 @@
     <string name="thlevel_unknown">Not set</string>
     <string name="thtl_how">How it works: this screen does not show live traffic lights. It reads the trips the app saved and the traffic lights mapped on OpenStreetMap, then shows where you usually stop at a red light and how long you wait. Ride a few times with trip logging on, then open it again.</string>
     <string name="thdash_err_ocr">Couldn\'t read text in that photo. Try again closer, without glare.</string>
+    <string name="thfuel_open_maps">Search petrol stations in Google Maps</string>
+    <string name="thfuel_retry">Try again</string>
 </resources>

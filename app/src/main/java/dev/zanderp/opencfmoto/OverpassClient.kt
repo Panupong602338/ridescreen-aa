@@ -256,8 +256,17 @@ object OverpassClient {
         val body = "data=" + AppHttp.encode(query)
         // Overpass fair-use: keep the request rate modest from a single client.
         AppHttp.throttle("overpass-api.de", 1_000)
-        return JSONObject(AppHttp.postForm(ENDPOINT, body))
+        return try {
+            JSONObject(AppHttp.postForm(ENDPOINT, body))
+        } catch (e: Exception) {
+            // RideScreen AA TH: the main public server is often "at capacity" (502); try a mirror once.
+            LogBus.log("[OVERPASS] main failed (${e.message}), trying mirror")
+            AppHttp.throttle("maps.mail.ru", 1_000)
+            JSONObject(AppHttp.postForm(MIRROR, body, readTimeoutMs = 40_000))
+        }
     }
+
+    private const val MIRROR = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 
     /** Rough metres between two lat/lon — used by tests / callers. */
     fun approxMetres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

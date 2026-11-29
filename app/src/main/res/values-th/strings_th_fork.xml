@@ -64,4 +64,6 @@
     <string name="thlevel_unknown">ยังไม่ตั้ง</string>
     <string name="thtl_how">วิธีทำงาน: หน้านี้ไม่ได้ดูสถานะไฟจราจรสด แอพจะอ่านทริปที่บันทึกไว้ เทียบกับตำแหน่งไฟจราจรใน OpenStreetMap แล้วบอกว่าคุณมักติดไฟแดงตรงไหน รอนานเท่าไร และเส้นทางไหนเร็วกว่า ขี่โดยเปิดบันทึกทริปไว้สักหลายครั้ง แล้วกลับมาเปิดหน้านี้อีกครั้ง</string>
     <string name="thdash_err_ocr">อ่านตัวเลขในรูปนี้ไม่ได้ ลองถ่ายใกล้ขึ้นและไม่ให้มีแสงสะท้อน</string>
+    <string name="thfuel_open_maps">ค้นหาปั๊มใน Google Maps</string>
+    <string name="thfuel_retry">ลองใหม่</string>
 </resources>

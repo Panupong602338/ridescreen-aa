@@ -18,7 +18,7 @@
     <string name="fuel_locating">กำลังหาตำแหน่งของคุณ…</string>
     <string name="fuel_loading">กำลังโหลดราคา…</string>
     <string name="fuel_no_location">ยังไม่มีตำแหน่ง: อนุญาตตำแหน่งให้ RideScreen AA และเปิด GPS</string>
-    <string name="fuel_offline">โหลดราคาไม่ได้ เช็กการเชื่อมต่อแล้วลองใหม่</string>
+    <string name="fuel_offline">โหลดรายชื่อปั๊มไม่ได้ ลองใหม่ หรือเปิดค้นหาใน Google Maps</string>
     <string name="fuel_only_spain">ไม่พบข้อมูลปั๊มในพื้นที่นี้</string>
     <string name="fuel_none">ไม่มีปั๊มที่มี 95 ในระยะ %1$d km</string>
     <string name="fuel_subtitle">เบนซิน 95 · ในระยะ %1$d km · ราคาจากกระทรวง (สเปน) ณ %2$s · แตะเพื่อนำทาง</string>
